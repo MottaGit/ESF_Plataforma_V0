@@ -89,6 +89,12 @@ produção vazio, desligue antes de subir. Os acessos de demonstração também 
   `CurrentUserOverride`). O frontend usa `runFileJob`/`waitForJob` (`api/jobs.ts`). Tipo novo de tarefa: valor em
   `BackgroundJobKind`, caso no `JobRunner` e no `NotifyAsync` do `JobWorker`, e o tipo em `types/api.ts`. O
   histórico de alterações pega quem age por `EsfDbContext.CurrentUserId`, nunca pelo `HttpContext`.
+- **Google Drive do núcleo (mão única):** à parte da fila, mudar programa, projeto, registro ou arquivo grava no mesmo
+  `SaveChanges` um aviso em `DriveSyncRequests` (`QueueDriveSync` no `EsfDbContext`); o `DriveSyncWorker` (outro
+  `BackgroundService`) roda a `DriveSyncService`, que vira os avisos em `DriveItems` e acerta um item por vez no Drive.
+  Nada do Drive volta para a plataforma, e excluir projeto ou programa não apaga nada lá. O Google fica atrás de
+  `IDriveClient` (`Drive/`; `GoogleDriveClient` com a chave `GoogleDrive:ServiceAccountJson`); nos testes,
+  `FakeDriveClient`. Termos e autorizações de imagem nunca vão para o Drive.
 - **Endereço de quem acessa:** a API fica atrás de proxy; `app.UseForwardedHeaders()` (configurado em
   `Common/ClientAddress.cs`, chaves `ForwardedHeaders:*`) põe o endereço real em `Connection.RemoteIpAddress`. Use
   esse, nunca o `X-Forwarded-For` cru (o navegador pode inventar).
