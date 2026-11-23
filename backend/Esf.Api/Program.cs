@@ -4,6 +4,7 @@ using Esf.Api.Common;
 using Esf.Api.Data;
 using Esf.Api.Domain;
 using Esf.Api.Drive;
+using Esf.Api.Mcp;
 using Esf.Api.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -78,6 +79,10 @@ builder.Services.AddScoped<SpreadsheetService>();
 builder.Services.AddScoped<SpreadsheetImportService>();
 builder.Services.AddScoped<PublicProgramService>();
 builder.Services.AddScoped<AiAccessKeyService>();
+
+// Servidor MCP (/mcp): IAs conectadas por chave de acesso consultam e gravam como a dona da chave (Mcp/).
+var mcpEnabled = builder.Configuration.GetValue("Mcp:Enabled", true);
+if (mcpEnabled) builder.Services.AddEsfMcp();
 
 // Fila de tarefas longas (relatorio, planilha), processada por tras dentro da propria API, uma de cada vez.
 builder.Services.AddSingleton<JobSignal>();
@@ -241,6 +246,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+if (mcpEnabled) app.MapEsfMcp();
 
 // Arquivos enviados (fotos e documentos), guardados no banco. Publicos como antes (as tags <img> nao mandam
 // token) e com nome unico e imutavel, entao o navegador pode guardar em cache por muito tempo.
