@@ -246,6 +246,52 @@ expect "map(.id) | index(\"$project\") | not" 'ESF Curitiba viu um projeto de Po
 deny "$curitiba" GET "/api/projects/$project" 404
 deny "$curitiba" GET "/api/jobs/$report_job" 404
 
+echo "== Servidor MCP (IA conectada por chave)"
+mcp_version=""
+# mcp CHAVE CORPO_JSONRPC ROTULO: um pedido ao /mcp; a resposta (JSON direto ou evento SSE) fica em $BODY como JSON.
+mcp() {
+  local headers=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'
+    -H "Authorization: Bearer $1")
+  if [[ -n $mcp_version ]]; then headers+=(-H "MCP-Protocol-Version: $mcp_version"); fi
+  local status
+  status=$(curl -sS -o "$BODY.raw" -w '%{http_code}' -X POST "$API/mcp" "${headers[@]}" -d "$2") || status="curl-erro-$?"
+  if grep -q '^data:' "$BODY.raw"; then sed -n 's/^data: *//p' "$BODY.raw" | tail -n 1 > "$BODY"; else cp "$BODY.raw" "$BODY"; fi
+  if [[ $status == 2* ]]; then
+    printf 'ok   %s POST   /mcp %s\n' "$status" "$3"
+  else
+    fail "MCP com erro" "/mcp $3 respondeu $status: $(head -c 500 "$BODY.raw" | tr '\n' ' ')"
+  fi
+}
+
+call "$user" POST /api/ai-keys "${JSON[@]}" -d '{"name":"Smoke","scope":"LeituraEscrita"}'
+ai_key=$(field '.token')
+ai_key_id=$(field '.key.id')
+call "$user" GET /api/ai-keys
+expect "(.mcpUrl | endswith(\"/mcp\")) and (.keys | map(.id) | index(\"$ai_key_id\"))" 'A chave criada não aparece em Conectar uma IA.'
+deny "$user" GET /api/ai-keys/nucleo
+call "$admin" GET /api/ai-keys/nucleo
+expect "map(.id) | index(\"$ai_key_id\")" 'O administrador não vê a chave do núcleo.'
+deny "$curitiba" DELETE "/api/ai-keys/$ai_key_id" 404
+
+if [[ -n $ai_key ]]; then
+  mcp "$ai_key" '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' initialize
+  mcp_version=$(field '.result.protocolVersion')
+  mcp "$ai_key" '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' tools/list
+  expect '.result.tools | map(.name) | index("criar_tarefa")' 'O /mcp não listou as ferramentas.'
+  mcp "$ai_key" '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"listar_projetos","arguments":{}}}' listar_projetos
+  expect '((.result.isError // false) | not) and (.result.content[0].text | fromjson | length > 0)' \
+    'listar_projetos pelo /mcp veio com erro ou vazio.'
+  mcp "$ai_key" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"ver_projeto\",\"arguments\":{\"projetoId\":\"$project\"}}}" ver_projeto
+  # Dado pessoal nao sai pelo MCP: de voluntario, so o nome.
+  expect '((.result.isError // false) | not) and (.result.content[0].text | test("@esf\\.org\\.br") | not)' \
+    'ver_projeto pelo /mcp veio com erro ou com e-mail de voluntário.'
+  # A chave nao entra no /api, e o token da tela nao entra no /mcp.
+  deny "$ai_key" GET /api/projects 401
+  deny "$user" POST /mcp 401
+  call "$user" DELETE "/api/ai-keys/$ai_key_id"
+  deny "$ai_key" POST /mcp 401
+fi
+
 echo
 echo "== Sem Swagger e com limite de tentativas no login"
 deny - GET "/swagger/v1/swagger.json" 404

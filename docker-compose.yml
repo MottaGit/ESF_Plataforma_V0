@@ -37,6 +37,8 @@ services:
       Storage__UploadsPath: "/app/App_Data/uploads"
       Seed__Enabled: "true"
       Seed__DemoPassword: ${SEED_DEMO_PASSWORD}
+      # Endereco do servidor MCP mostrado em Conectar uma IA (o nginx do frontend repassa o /mcp para a API).
+      Mcp__PublicUrl: "http://localhost:5173/mcp"
     ports:
       - "5080:8080"
     volumes:

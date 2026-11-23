@@ -93,6 +93,12 @@ export function PrivacyContent({ organization }: { organization: Organization | 
         plataforma no ar tratam os dados apenas em nome da organização. Para achar um endereço ou um bairro no mapa, só
         o texto procurado é enviado ao OpenStreetMap, sem o nome de ninguém.
       </p>
+      <p>
+        Quem decide conectar uma IA (como o Claude ou o ChatGPT) à própria conta, em Conectar uma IA, escolhe enviar ao
+        serviço dessa IA o que pedir a ela: projetos, tarefas e registros, com os nomes de quem participa. Contatos,
+        documentos e outros dados pessoais de voluntários não são enviados. A conexão pode ser desfeita a qualquer
+        momento, revogando a chave.
+      </p>
 
       <h2>5. Por quanto tempo</h2>
       <p>
@@ -124,6 +130,9 @@ export function PrivacyContent({ organization }: { organization: Organization | 
           de uso de imagem.
         </li>
         <li>Quem publica um relato, arquivo ou foto é responsável pelo que publicou.</li>
+        <li>
+          Quem conecta uma IA responde pelo que ela fizer com a sua chave; a chave é pessoal, como a senha.
+        </li>
         <li>A organização pode suspender acessos usados em desacordo com estes termos.</li>
       </ul>
 

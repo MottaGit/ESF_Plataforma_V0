@@ -64,14 +64,16 @@ produção vazio, desligue antes de subir. Os acessos de demonstração também 
   inclua o filtro e um caso em `Esf.Api.Tests` (`TwoNucleos` tem um registro de cada tabela em dois núcleos).
   `AllOrganizations = true` só para rotinas internas (seed, a fila ao pegar a próxima tarefa) e números agregados da
   gestão nacional;
-  `IgnoreQueryFilters` só no login, no link de acesso, na checagem de e-mail único (e-mail é único na plataforma) e
+  `IgnoreQueryFilters` só no login, no link de acesso, na chave de IA (`AiKeyAuthentication`: é ela que diz o núcleo),
+  na checagem de e-mail único (e-mail é único na plataforma) e
   na página pública do programa (`PublicProgramService`: acha o programa pelo código do link e fixa
   `OrganizationOverride`, para o resto passar pelo filtro).
 - **Perfis:** `Administrador`, `Coordenador`, `Usuario` (por núcleo) + permissão de gestão nacional (claim `nacional`,
   pode ser conta sem núcleo). Políticas: `ManageProjects` (admin/coord), `AdminOnly`, `National`; os nomes ficam em
   `Common/Policies.cs` e as regras em `Program.cs` (`AddAuthorization`), então política nova mexe nos dois. A gestão
   nacional só vê números agregados, nunca dados pessoais dos núcleos. O token vale 12 h e, nesse período, não
-  reconfere a permissão nem se o acesso foi desativado (`CurrentUser` só lê as claims).
+  reconfere a permissão nem se o acesso foi desativado (`CurrentUser` só lê as claims). A chave de IA do `/mcp`, ao
+  contrário, reconfere a cada pedido.
 - **Datas:** o banco guarda em UTC e o servidor roda em UTC (que vira o dia às 21 h de Brasília). "Hoje" é
   `Mapping.Today` (dia de Brasília); para mostrar, `TextHelpers.BrasiliaTime`/`BrasiliaDay`; para filtrar um período
   em dias, `TextHelpers.BrasiliaDayStartUtc`. Nunca `ToLocalTime()`, `DateTime.UtcNow.Date` nem
@@ -95,6 +97,18 @@ produção vazio, desligue antes de subir. Os acessos de demonstração também 
   Nada do Drive volta para a plataforma, e excluir projeto ou programa não apaga nada lá. O Google fica atrás de
   `IDriveClient` (`Drive/`; `GoogleDriveClient` com a chave `GoogleDrive:ServiceAccountJson`); nos testes,
   `FakeDriveClient`. Termos e autorizações de imagem nunca vão para o Drive.
+- **Servidor MCP (IAs):** `/mcp` é uma rota da própria API (`Mcp/McpSetup.cs`, SDK `ModelContextProtocol.AspNetCore`,
+  sem estado), só com chave de IA (`AiAccessKey`, esquema `AiKeyAuthentication`, política `Mcp`; o JWT da tela não
+  entra lá e a chave não entra no `/api`). A chave vira as mesmas claims do JWT com perfil e núcleo lidos do banco a
+  cada pedido, e o nome dela vai para `AuditEntries.Via` ("via IA"). Ferramentas em `Mcp/McpReadTools.cs` e
+  `Mcp/McpWriteTools.cs`: chamam os serviços da tela, devolvem os resumos de `Mcp/McpViews.cs` (de voluntário, só o
+  nome; DTO da tela não sai direto), convertem `AppException` em `McpException` (`McpRun.Do`) e, as que gravam, pedem
+  `McpAccess.RequireWrite()` e `McpRun.Valid(...)` (os atributos que o controller conferiria). Nenhuma exclui. Como a
+  regra de perfil fica no controller, ferramenta que grava espelha uma rota sem política; se a rota passar a exigir
+  perfil, `McpWriteToolsTests` falha e a ferramenta precisa conferir também. Ferramenta nova: caso nos testes
+  (`McpReadToolsTests`/`McpWriteToolsTests`) e na lista do README (API › `/mcp`). O SDK traz `System.Text.Json` e
+  `Microsoft.Extensions.*` 10 para a API (.NET 8); `McpHttpTests` sobe o `/mcp` num Kestrel de verdade (o servidor de
+  teste em memória não escreve JSON com essa versão).
 - **Endereço de quem acessa:** a API fica atrás de proxy; `app.UseForwardedHeaders()` (configurado em
   `Common/ClientAddress.cs`, chaves `ForwardedHeaders:*`) põe o endereço real em `Connection.RemoteIpAddress`. Use
   esse, nunca o `X-Forwarded-For` cru (o navegador pode inventar).

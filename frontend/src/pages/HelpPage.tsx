@@ -243,6 +243,17 @@ const SECTIONS: HelpSection[] = [
             você cria uma senha nova.
           </p>
         )
+      },
+      {
+        question: 'Dá para pedir coisas da plataforma ao Claude ou ao ChatGPT?',
+        answer: (
+          <p>
+            Sim. Em <strong>Minha conta</strong> (ou <strong>Configurações</strong>, na coordenação), abra{' '}
+            <strong>Conectar uma IA</strong> e crie uma chave. A tela mostra o que colar na IA. Ela age como você, só com
+            o que você já pode fazer aqui, nunca exclui nada, e o que ela gravar aparece no histórico como "via IA". Se
+            não for mais usar, revogue a chave na mesma tela.
+          </p>
+        )
       }
     ]
   },

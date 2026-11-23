@@ -915,8 +915,8 @@ visão do programa diz "página pública ligada".
 **Configurações** — dados institucionais, logo, gestão de usuários (editar perfil, voluntário vinculado e ativo;
 senha só por link) e troca da própria senha. No formulário de
 projeto, o botão "Novo" ao lado do Programa cria um programa num diálogo por cima, já escolhido ao salvar. A aba
-aberta fica na URL (`?aba=organizacao`, `acessos`, `planilhas`, `drive`, `historico` ou `conta`; o antigo `usuarios`
-leva a Acessos).
+aberta fica na URL (`?aba=organizacao`, `acessos`, `planilhas`, `drive`, `historico`, `conta` ou `ia`; o antigo
+`usuarios` leva a Acessos).
 
 **Planilhas (exportar e importar)** — em Configurações › Planilhas (só administradores, porque o arquivo leva dados
 pessoais). **Exportar planilha** abre uma lista do que entra no arquivo do Excel (.xlsx): **Projetos** (um por linha, com
@@ -977,6 +977,23 @@ programa (linha do nome), o link **Pasta no Drive** abre a pasta em outra aba, p
 compartilhado; quem entra no Drive continua sendo decidido no próprio Drive. Tudo acontece por uma rotina em segundo
 plano (ver Arquitetura): com o Google fora do ar, a plataforma segue normal e a rotina tenta de novo mais tarde.
 
+**Conectar uma IA (servidor MCP)** — em Configurações › Conectar uma IA (todos que são de um núcleo; a conta só da
+gestão nacional não vê a aba), a pessoa cria uma **chave de acesso** para uma IA como o Claude ou o ChatGPT consultar a
+plataforma e, se ela deixar, gravar nela **como a própria pessoa**: no núcleo dela e só com o que ela já pode fazer na
+tela. **Criar chave** pede um nome ("Claude do notebook") e a permissão: **Só consultar** (projetos, tarefas,
+andamento, indicadores, horas, o resumo do Início e a busca) ou **Consultar e gravar** (também criar e atualizar tarefa,
+mudar a situação, comentar, marcar item do checklist, registrar andamento sem fotos, lançar horas e atualizar o valor de
+indicador). A IA **nunca exclui** nada, não cria nem edita projeto, não conclui projeto e não vê dados pessoais: de
+voluntário, só o nome. A chave aparece **uma vez só**, numa janela com **Copiar**, junto do endereço do servidor (o
+`/mcp` da API) e do comando pronto para o Claude Code (`claude mcp add --transport http esf <endereço> --header
+"Authorization: Bearer <chave>"`); em outra IA, adiciona-se um servidor MCP do tipo HTTP com esse endereço e cabeçalho.
+Cada chave vale 90 dias (`Mcp:KeyLifetimeDays`), cada pessoa tem até 10 valendo, e a lista **Minhas chaves** mostra a
+permissão, o último uso e a situação, com **Revogar** (com confirmação; a IA para de entrar no pedido seguinte). O
+administrador vê também **Chaves do núcleo**, de todos, e revoga qualquer uma. Desativar um acesso revoga as chaves da
+pessoa (reativar não as traz de volta). Perfil e núcleo são lidos a cada pedido, então mudar o perfil vale na hora. O
+que a IA grava entra no histórico de alterações como feito pela pessoa, com "(via IA: nome da chave)"; criar e revogar
+chave também entram. Ver **Servidor MCP** em Arquitetura.
+
 **Privacidade (LGPD)** — a política de privacidade e os termos de uso ficam em `/privacidade`, aberta a qualquer pessoa
 (link na tela de login). No primeiro acesso, e de novo sempre que o texto muda, uma janela pede o aceite antes de usar
 a plataforma; a data e a versão aceita ficam registradas. Para publicar uma nova versão, atualize o texto em
@@ -990,7 +1007,8 @@ Histórico (só administradores) a lista aparece em frases ("Ana alterou a taref
 tipo e período, 50 por vez. Dados pessoais do cadastro de voluntário (nome, contatos, aniversário, observações, foto) só
 registram que mudaram, sem o valor, e nomes de voluntários são resolvidos na hora de exibir — quem for anonimizado
 aparece como "Voluntário removido" também no histórico. Senhas nunca entram. O que não vem de uma pessoa (dados de
-demonstração, rotinas internas) não é registrado.
+demonstração, rotinas internas) não é registrado. O que uma IA fez em nome da pessoa (servidor MCP) aparece com
+"(via IA: nome da chave)" depois do nome.
 
 **Proteção do login** — depois de 10 senhas erradas seguidas, o acesso fica bloqueado por 15 minutos (nem a senha
 certa entra nesse tempo, e a mensagem não diz se a senha estava certa); um acerto antes disso zera a contagem, e a
@@ -1111,9 +1129,22 @@ subpastas que recebem as cópias. Tudo o que a plataforma cria no Drive leva uma
 `GoogleDriveClient` (biblioteca oficial `Google.Apis.Drive.v3`, conta de serviço da chave
 `GoogleDrive:ServiceAccountJson`); nos testes, um Drive em memória (`FakeDriveClient`).
 
+**Servidor MCP** — o `/mcp` é uma rota da própria API (SDK oficial `ModelContextProtocol.AspNetCore`, transporte HTTP
+**sem estado**: cada pedido se resolve sozinho, então serve atrás do Render e a cada deploy), montada em `Mcp/McpSetup.cs`.
+Ele só aceita a **chave de IA** (`AiKeyAuthentication`, esquema próprio pela política `Mcp`): o JWT da tela não entra no
+`/mcp` e a chave não entra no `/api`. A cada pedido, a chave é achada pelo hash (`IgnoreQueryFilters`, como no login,
+porque é ela que diz o núcleo), recusada se revogada, vencida ou de acesso desativado, e vira as mesmas claims do JWT
+com perfil e núcleo lidos do banco naquela hora; por isso `CurrentUser`, o filtro por núcleo e o histórico funcionam sem
+mudança. O histórico grava o nome da chave em `AuditEntries.Via` (claim `chave_ia_nome` → `ICurrentUser.Via`). As
+ferramentas (`Mcp/McpReadTools.cs`, `Mcp/McpWriteTools.cs`) chamam os mesmos serviços da tela e devolvem resumos
+próprios (`Mcp/McpViews.cs`, sem e-mail, telefone, foto nem documentos); as que gravam exigem a chave "Consultar e
+gravar" (`McpAccess`) e conferem os mesmos atributos dos formulários. As rotas da tela que elas espelham não exigem
+perfil; um teste (`McpWriteToolsTests`) avisa se alguma passar a exigir. Erro de regra (`AppException`) chega à IA com a
+mensagem em português. Cada chave tem um limite de 120 pedidos por minuto.
+
 **Bibliotecas usadas:** Npgsql/EF Core (persistência), BCrypt.Net (hash de senha), JwtBearer (autenticação),
-QuestPDF (relatórios), ClosedXML (planilhas, licença MIT), Google.Apis.Drive.v3 (Google Drive, Apache 2.0), Swashbuckle
-(Swagger). No frontend: React, React Router e CSS próprio — sem framework de UI.
+QuestPDF (relatórios), ClosedXML (planilhas, licença MIT), Google.Apis.Drive.v3 (Google Drive, Apache 2.0),
+ModelContextProtocol.AspNetCore (servidor MCP, licença MIT), Swashbuckle (Swagger). No frontend: React, React Router e CSS próprio — sem framework de UI.
 
 **Telas sob demanda (frontend)** — só o login e o Início vêm no arquivo principal; cada outra tela é um arquivo `.js`
 próprio, baixado ao ser aberta (`lazy` em `App.tsx`, com o menu e o topo na tela enquanto ela chega). O mapa, o quadro
@@ -1144,6 +1175,7 @@ ESF_Plataforma_V0/
 │     ├─ Reports/         ProjectReportBuilder (PDF) e ReportModel
 │     ├─ Spreadsheets/    formato da planilha, montagem do .xlsx e leitura (exportar/importar)
 │     ├─ Drive/           acesso ao Google Drive (IDriveClient) e nomes das pastas criadas
+│     ├─ Mcp/             servidor MCP (/mcp): ferramentas para IAs, resumos devolvidos e permissão da chave
 │     ├─ Services/        regras de aplicação
 │     ├─ Program.cs       composição da aplicação
 │     └─ appsettings.json
@@ -1194,7 +1226,8 @@ ESF_Plataforma_V0/
 | `DriveSyncRequests` | avisos de mudança para a rotina do Drive, gravados no mesmo `SaveChanges` da mudança e consumidos por ela |
 | `StoredFiles` | conteúdo dos arquivos enviados (fotos, documentos, logo), servido em `/uploads/{nome}`; os documentos assinados são privados e não saem por lá |
 | `SignedDocuments` | termos de adesão de voluntários e autorizações de uso de imagem de projetos (arquivo assinado e data) |
-| `AuditEntries` | histórico de alterações: quem fez, quando, o quê e os campos alterados (antes e depois) |
+| `AuditEntries` | histórico de alterações: quem fez, quando, o quê e os campos alterados (antes e depois); `Via` guarda o nome da chave quando foi uma IA em nome da pessoa |
+| `AiAccessKeys` | chaves de acesso para IA (servidor MCP): dona, núcleo, nome, começo do código, hash do código, permissão (só consultar ou consultar e gravar), validade, último uso e revogação |
 | `Notifications` | avisos do sininho para cada voluntário (atribuição, bloqueio, conclusão, reabertura, equipe, responsável, prazos de hoje/amanhã, menção e comentário), com data de leitura; os lidos são apagados após 30 dias e os não lidos após 60 |
 
 Chaves estrangeiras com `ON DELETE CASCADE` para o que pertence ao projeto (tarefas, indicadores, vínculos, arquivos)
@@ -1278,6 +1311,11 @@ que o limite da rota recebe 413.
 | PUT | `/api/drive` | liga (ou troca) a pasta da plataforma (`folderLink`), conferindo antes se a plataforma abre a pasta e cria coisas nela; os projetos em aberto ganham pasta em seguida (administrador) |
 | DELETE | `/api/drive` | desliga o Google Drive; o que já está lá fica (administrador) |
 | POST | `/api/drive/retry` | põe de volta na fila o que parou depois de muitas tentativas (administrador) |
+| GET | `/api/ai-keys` | as próprias chaves de IA e o endereço do servidor MCP (todos com núcleo) |
+| GET | `/api/ai-keys/nucleo` | todas as chaves de IA do núcleo, com a dona (administrador) |
+| POST | `/api/ai-keys` | cria uma chave (`name`, `scope`: `Leitura` ou `LeituraEscrita`); o código vem só nesta resposta |
+| DELETE | `/api/ai-keys/{id}` | revoga uma chave (a dona ou um administrador do núcleo) |
+| POST | `/mcp` | servidor MCP (HTTP sem estado) para IAs, só com `Authorization: Bearer <chave de IA>`; fora do Swagger. Ferramentas: `quem_sou_eu`, `buscar`, `listar_projetos`, `ver_projeto`, `listar_tarefas_do_projeto`, `minhas_proximas_tarefas`, `ver_tarefa`, `ver_andamento`, `ver_indicadores`, `ver_horas_do_projeto`, `resumo` e, com chave de gravar, `criar_tarefa`, `atualizar_tarefa`, `mudar_situacao_da_tarefa`, `comentar_tarefa`, `marcar_item_do_checklist`, `registrar_andamento`, `lancar_horas`, `atualizar_valor_do_indicador` |
 | GET/PUT/DELETE | `/api/users[/{id}]` | gestão de usuários (acesso novo só pelo voluntário, abaixo) |
 | POST | `/api/volunteers/{id}/access` | dá acesso ao voluntário (perfil; login = e-mail do cadastro) e devolve o link de primeiro acesso (administrador) |
 | POST | `/api/users/{id}/access-link` | link novo de acesso (primeiro acesso perdido ou senha esquecida); anula os anteriores (administrador) |
@@ -1322,7 +1360,9 @@ núcleo, que continua com o mesmo login e ganha o item **Nacional** no menu. Con
 Nacional, Ajuda e Minha conta (o resto é de dentro de um núcleo).
 
 Autenticação por JWT (HS256), senha com BCrypt. As regras ficam em `Common/Policies.cs` e nos atributos
-`[Authorize(Policy = ...)]` dos controllers.
+`[Authorize(Policy = ...)]` dos controllers. Uma IA conectada por chave (servidor MCP) age com o perfil da dona da chave,
+lido a cada pedido, e com menos ainda: não exclui nada, não mexe em projeto, voluntário nem acesso, e só grava com chave
+"Consultar e gravar". Qualquer perfil com núcleo pode criar chave.
 
 ---
 
@@ -1345,6 +1385,9 @@ Tudo por `appsettings.json` ou variáveis de ambiente (prefixo com `__` para se�
 | `Nacional:AdminPassword` | (vazio) | senha dessa conta inicial (mín. 6 caracteres; troque em Minha conta depois de entrar) |
 | `Nacional:AdminName` | `Gestão nacional` | nome da conta inicial |
 | `GoogleDrive:ServiceAccountJson` | (vazio) | chave (o arquivo JSON inteiro) da conta de serviço do Google com que a plataforma entra no Drive dos núcleos. Vazia, Configurações › Google Drive avisa que a ligação não foi configurada. Ver **Google Drive: configurar a conta da plataforma** |
+| `Mcp:Enabled` | `true` | servidor MCP (`/mcp`) e criação de chaves de IA. Desligado, a rota não existe e criar chave dá erro |
+| `Mcp:KeyLifetimeDays` | `90` | validade de uma chave de IA nova, em dias |
+| `Mcp:PublicUrl` | (vazio = o endereço da própria API, pelo pedido) | endereço do `/mcp` mostrado em Conectar uma IA; defina se a API fica atrás de um proxy que muda o endereço (ex.: `https://api.exemplo.org/mcp`) |
 | `ForwardedHeaders:ForwardLimit` | `1` | quantos proxies nossos ficam na frente da API (nginx do Docker = 1). O endereço de quem acessa sai do fim do `X-Forwarded-For`, que é o que o nosso proxy acrescentou; o que o navegador mandou antes não vale |
 | `ForwardedHeaders:ClientIpHeader` | (vazio = `X-Forwarded-For`) | cabeçalho com o endereço real, quando a hospedagem preenche um. No Render (Cloudflare na frente, e o `X-Forwarded-For` só acrescenta), use `True-Client-IP` e confira |
 
@@ -1360,7 +1403,8 @@ No frontend, `VITE_API_URL` só é necessário se a API não estiver atrás do p
   `index.html`).
 - **API:** `Jwt__Key` com um texto aleatório próprio (64 caracteres ou mais; sem ela a API não sobe),
   `ForwardedHeaders__ClientIpHeader=True-Client-IP` (ver a tabela acima) e `Seed__Enabled=false` num banco de
-  produção.
+  produção. O servidor MCP fica no endereço da própria API (`https://<api>/mcp`); como o Render entrega o pedido em
+  `http` por dentro, defina `Mcp__PublicUrl` com o endereço `https` para a tela mostrar o certo.
 
 ### Google Drive: configurar a conta da plataforma
 

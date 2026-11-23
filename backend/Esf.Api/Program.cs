@@ -140,10 +140,7 @@ builder.Services.AddAuthorization(options =>
         policy.RequireClaim(CurrentUser.NationalClaim));
 
     // So a chave de IA: o esquema padrao (JWT da tela) nao vale aqui.
-    options.AddPolicy(Policies.Mcp, policy => policy
-        .AddAuthenticationSchemes(AiKeyAuthentication.Scheme)
-        .RequireAuthenticatedUser()
-        .RequireClaim(AiKeyAuthentication.KeyIdClaim));
+    AiKeyAuthentication.AddMcpPolicy(options);
 });
 
 // Endereco real de quem acessa, atras do proxy (ver ClientAddress): vale para o limite de tentativas e para o

@@ -35,6 +35,13 @@ public static class AiKeyAuthentication
 
     public static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
+    /// <summary>Politica do /mcp: so a chave de IA (o esquema padrao, JWT da tela, nao vale aqui).</summary>
+    public static void AddMcpPolicy(Microsoft.AspNetCore.Authorization.AuthorizationOptions options) =>
+        options.AddPolicy(Policies.Mcp, policy => policy
+            .AddAuthenticationSchemes(Scheme)
+            .RequireAuthenticatedUser()
+            .RequireClaim(KeyIdClaim));
+
     /// <summary>Comeco do codigo mostrado na lista.</summary>
     public static string PrefixOf(string token) => token[..Math.Min(12, token.Length)];
 
