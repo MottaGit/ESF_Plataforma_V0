@@ -14,4 +14,7 @@ public static class Policies
 
     /// <summary>Gestao nacional: nucleos, indicadores nacionais e numeros consolidados (sem dados pessoais dos nucleos).</summary>
     public const string National = "National";
+
+    /// <summary>Servidor MCP (/mcp): so com chave de acesso para IA (AiKeyAuthentication), nunca com o JWT da tela.</summary>
+    public const string Mcp = "Mcp";
 }

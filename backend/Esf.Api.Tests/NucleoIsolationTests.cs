@@ -64,6 +64,7 @@ public class NucleoIsolationTests
             Assert.Equal(mine.AdminUserId, Assert.Single(await db.AccessLinks.ToListAsync()).UserId);
             Assert.Equal(mine.AdminUserId, Assert.Single(await db.BackgroundJobs.ToListAsync()).RequestedByUserId);
             Assert.Equal(mine.ProgramId, Assert.Single(await db.DriveItems.ToListAsync()).EntityId);
+            Assert.Equal(mine.AdminUserId, Assert.Single(await db.AiAccessKeys.ToListAsync()).UserId);
             // Avisos do programa, do projeto, do registro e do arquivo novos, gravados sozinhos no SaveChanges.
             var requests = await db.DriveSyncRequests.ToListAsync();
             Assert.Equal(4, requests.Count);

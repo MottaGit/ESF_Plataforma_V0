@@ -59,6 +59,7 @@ public class EsfDbContext : DbContext
     public DbSet<BackgroundJob> BackgroundJobs => Set<BackgroundJob>();
     public DbSet<DriveItem> DriveItems => Set<DriveItem>();
     public DbSet<DriveSyncRequest> DriveSyncRequests => Set<DriveSyncRequest>();
+    public DbSet<AiAccessKey> AiAccessKeys => Set<AiAccessKey>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -224,6 +225,18 @@ public class EsfDbContext : DbContext
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => x.UserId);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<AiAccessKey>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80).IsRequired();
+            e.Property(x => x.Prefix).HasMaxLength(20).IsRequired();
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.HasIndex(x => x.OrganizationId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Volunteer>(e =>
@@ -618,5 +631,6 @@ public class EsfDbContext : DbContext
         b.Entity<BackgroundJob>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
         b.Entity<DriveItem>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
         b.Entity<DriveSyncRequest>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
+        b.Entity<AiAccessKey>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
     }
 }

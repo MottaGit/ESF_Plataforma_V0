@@ -30,6 +30,27 @@ public class JwtOptions
     }
 }
 
+/// <summary>Servidor MCP (/mcp): IAs conectadas por chave de acesso (ver AiKeyAuthentication).</summary>
+public class McpOptions
+{
+    public const string SectionName = "Mcp";
+
+    /// <summary>Desligado, o /mcp nao existe e nao da para criar chave.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Validade de uma chave nova, em dias.</summary>
+    public int KeyLifetimeDays { get; set; } = 90;
+
+    /// <summary>Endereco publico do /mcp mostrado na tela (vazio: o da propria API, pelo pedido).</summary>
+    public string? PublicUrl { get; set; }
+
+    /// <summary>Limite de pedidos por chave (Program.cs).</summary>
+    public const string RateLimitPolicy = "mcp";
+
+    /// <summary>Chaves que ainda valem, por pessoa.</summary>
+    public const int MaxActiveKeysPerUser = 10;
+}
+
 public class StorageOptions
 {
     public const string SectionName = "Storage";

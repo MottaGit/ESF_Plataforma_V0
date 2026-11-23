@@ -5,6 +5,7 @@ using Esf.Api.Data;
 using Esf.Api.Domain;
 using Esf.Api.Drive;
 using Esf.Api.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +26,7 @@ builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(Stor
 builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.SectionName));
 builder.Services.Configure<NationalOptions>(builder.Configuration.GetSection(NationalOptions.SectionName));
 builder.Services.Configure<GoogleDriveOptions>(builder.Configuration.GetSection(GoogleDriveOptions.SectionName));
+builder.Services.Configure<McpOptions>(builder.Configuration.GetSection(McpOptions.SectionName));
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 // Sem chave propria a API nao sobe: com a de exemplo, qualquer um criaria um token de administrador.
@@ -75,6 +77,7 @@ builder.Services.AddScoped<NationalIndicatorService>();
 builder.Services.AddScoped<SpreadsheetService>();
 builder.Services.AddScoped<SpreadsheetImportService>();
 builder.Services.AddScoped<PublicProgramService>();
+builder.Services.AddScoped<AiAccessKeyService>();
 
 // Fila de tarefas longas (relatorio, planilha), processada por tras dentro da propria API, uma de cada vez.
 builder.Services.AddSingleton<JobSignal>();
@@ -116,7 +119,9 @@ builder.Services
                 return Task.CompletedTask;
             }
         };
-    });
+    })
+    // Chave de acesso para IA: so no servidor MCP (/mcp), pela politica Mcp.
+    .AddScheme<AuthenticationSchemeOptions, AiKeyAuthenticationHandler>(AiKeyAuthentication.Scheme, null);
 
 builder.Services.AddAuthorization(options =>
 {
@@ -128,6 +133,12 @@ builder.Services.AddAuthorization(options =>
 
     options.AddPolicy(Policies.National, policy =>
         policy.RequireClaim(CurrentUser.NationalClaim));
+
+    // So a chave de IA: o esquema padrao (JWT da tela) nao vale aqui.
+    options.AddPolicy(Policies.Mcp, policy => policy
+        .AddAuthenticationSchemes(AiKeyAuthentication.Scheme)
+        .RequireAuthenticatedUser()
+        .RequireClaim(AiKeyAuthentication.KeyIdClaim));
 });
 
 // Endereco real de quem acessa, atras do proxy (ver ClientAddress): vale para o limite de tentativas e para o
@@ -152,6 +163,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(AuthService.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "anonimo",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Servidor MCP: por chave (a IA pode encadear varias consultas num pedido so da pessoa).
+    options.AddPolicy(McpOptions.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst(AiKeyAuthentication.KeyIdClaim)?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "anonimo",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // ---------- API ----------

@@ -106,7 +106,8 @@ public static class AuditTrail
             ["SignatoryName"] = "Quem assina", ["SignatoryRole"] = "Cargo de quem assina",
             ["SignatoryNote"] = "Linha abaixo do cargo", ["LogoUrl"] = "Logo", ["SignatureStoredName"] = "Assinatura",
             ["DriveFolderName"] = "Pasta do Google Drive"
-        }
+        },
+        [typeof(AiAccessKey)] = new() { ["Name"] = "Nome", ["Scope"] = "Permissão", ["RevokedAt"] = "Revogada em" }
     };
 
     /// <summary>Campos cujo valor nunca vai para o historico (so o fato de terem mudado).</summary>
@@ -205,6 +206,7 @@ public static class AuditTrail
         ActivityChecklistItem c => ("Checklist", $"{c.Activity?.Title ?? "Tarefa"}: {c.Text}", c.Id, c.Activity?.ProjectId),
         ActivityComment c => ("Comentário", $"{c.Activity?.Title ?? "Tarefa"}: {Truncate(c.Text, 80)}", c.Id, c.Activity?.ProjectId),
         Organization o => ("Organização", o.Name, o.Id, null),
+        AiAccessKey k => ("Chave de IA", $"{k.Name} ({k.Prefix}…)", k.Id, null),
         _ => ("Registro", entity.GetType().Name, Guid.Empty, null)
     };
 
@@ -291,6 +293,7 @@ public static class AuditTrail
             },
             ProgramStatus status => status == ProgramStatus.Ativo ? "Ativo" : "Arquivado",
             ActivityKind kind => kind == ActivityKind.Visita ? "Visita" : "Tarefa",
+            AiKeyScope scope => scope == AiKeyScope.LeituraEscrita ? "Consultar e gravar" : "Só consultar",
             Shift shift => shift switch { Shift.Manha => "Manhã", Shift.Tarde => "Tarde", _ => "Noite" },
             VolunteerSector sector => sector switch
             {

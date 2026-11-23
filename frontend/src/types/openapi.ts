@@ -63,6 +63,28 @@ export interface AddProjectVolunteerRequest {
   roleInProject: string | null;
 }
 
+export interface AiKeyDto {
+  id: string;
+  name: string;
+  prefix: string;
+  scope: AiKeyScope;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  isActive: boolean;
+  userId: string;
+  userName: string;
+}
+
+export type AiKeyScope = 'Leitura' | 'LeituraEscrita';
+
+export interface AiKeysDto {
+  mcpUrl: string;
+  keyLifetimeDays: number;
+  keys: AiKeyDto[];
+}
+
 export type AuditAction = 'Created' | 'Updated' | 'Deleted' | 'Exported';
 
 export interface AuditChange {
@@ -178,12 +200,22 @@ export interface ConnectDriveRequest {
   folderLink: string;
 }
 
+export interface CreateAiKeyRequest {
+  name: string;
+  scope: AiKeyScope;
+}
+
 export interface CreateNucleoRequest {
   name: string;
   city: string | null;
   state: string | null;
   adminName: string;
   adminEmail: string;
+}
+
+export interface CreatedAiKeyDto {
+  key: AiKeyDto;
+  token: string;
 }
 
 export interface DashboardDto {

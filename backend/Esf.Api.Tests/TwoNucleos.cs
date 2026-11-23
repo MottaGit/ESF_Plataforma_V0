@@ -35,6 +35,10 @@ public sealed class TwoNucleos
     /// <summary>Contexto como se a pessoa estivesse logada: o filtro usa o nucleo dela.</summary>
     public EsfDbContext Context(ICurrentUser user) => new(_options, user);
 
+    /// <summary>Como Context, mas gravando o historico de alteracoes no SaveChanges, como na API.</summary>
+    public EsfDbContext AuditedContext(ICurrentUser user) =>
+        new(new DbContextOptionsBuilder<EsfDbContext>(_options).AddInterceptors(new AuditInterceptor()).Options, user);
+
     /// <summary>Contexto de rotina interna (ve todos os nucleos).</summary>
     public EsfDbContext SystemContext()
     {
@@ -112,7 +116,12 @@ public sealed class TwoNucleos
                 OrganizationId = org.Id, Kind = BackgroundJobKind.SpreadsheetExport, Status = BackgroundJobStatus.Done,
                 RequestedByUserId = admin.Id, RequestedByName = admin.Name, RequestedByRole = admin.Role
             },
-            new DriveItem { OrganizationId = org.Id, Kind = DriveItemKind.Programa, EntityId = program.Id, DriveId = $"drive-{slug}" });
+            new DriveItem { OrganizationId = org.Id, Kind = DriveItemKind.Programa, EntityId = program.Id, DriveId = $"drive-{slug}" },
+            new AiAccessKey
+            {
+                OrganizationId = org.Id, UserId = admin.Id, Name = $"Claude {slug}", Prefix = $"esf_{slug}",
+                TokenHash = $"hash-ia-{slug}", ExpiresAt = DateTime.UtcNow.AddDays(30)
+            });
         // (O programa e o projeto novos tambem deixam avisos para a rotina do Drive: DriveSyncRequests.)
         await db.SaveChangesAsync();
 

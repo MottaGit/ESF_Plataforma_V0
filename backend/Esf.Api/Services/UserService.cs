@@ -59,6 +59,10 @@ public class UserService
             user.Email = email;
         }
 
+        // Desativou: as chaves de IA da pessoa deixam de valer de vez.
+        if (user.IsActive && !request.IsActive)
+            await AiAccessKeyService.RevokeAllOfUserAsync(_db, id, currentUserId);
+
         user.Role = request.Role!.Value;
         user.IsActive = request.IsActive;
 

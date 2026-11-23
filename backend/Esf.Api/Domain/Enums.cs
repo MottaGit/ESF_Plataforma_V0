@@ -214,6 +214,15 @@ public enum TransportMode
     TransportePublico = 1
 }
 
+/// <summary>O que uma chave de acesso para IA deixa a IA fazer.</summary>
+public enum AiKeyScope
+{
+    /// <summary>So consultar (projetos, tarefas, andamento, indicadores, horas).</summary>
+    Leitura = 0,
+    /// <summary>Consultar e gravar o que a tela deixa: tarefas, comentarios, registros, horas, indicadores. Nunca excluir.</summary>
+    LeituraEscrita = 1
+}
+
 /// <summary>O que aconteceu com o registro, no historico de alteracoes.</summary>
 public enum AuditAction
 {
