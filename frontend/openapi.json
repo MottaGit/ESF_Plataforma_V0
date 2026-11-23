@@ -7081,6 +7081,10 @@
             "items": {
               "$ref": "#/components/schemas/AuditChange"
             }
+          },
+          "via": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

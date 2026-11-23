@@ -42,4 +42,14 @@ internal static class McpRun
             throw new McpException(error.Message);
         }
     }
+
+    /// <summary>As mesmas regras dos atributos do formulario que a tela manda (a API confere no controller).</summary>
+    public static T Valid<T>(T request) where T : class
+    {
+        var results = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        var context = new System.ComponentModel.DataAnnotations.ValidationContext(request);
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(request, context, results, validateAllProperties: true))
+            throw new McpException(results[0].ErrorMessage ?? "Algum campo veio num formato que não foi reconhecido.");
+        return request;
+    }
 }

@@ -173,7 +173,8 @@ public static class AuditTrail
                 EntityId = id,
                 EntityLabel = Truncate(label, 300),
                 ProjectId = projectId,
-                Changes = changes.Count > 0 ? JsonSerializer.Serialize(changes) : null
+                Changes = changes.Count > 0 ? JsonSerializer.Serialize(changes) : null,
+                Via = db.CurrentVia is { } via ? Truncate(via, 80) : null
             });
         }
     }

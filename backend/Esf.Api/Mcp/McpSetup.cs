@@ -48,7 +48,8 @@ public static class McpSetup
                 options.ServerInstructions = Instructions;
             })
             .WithHttpTransport(options => options.Stateless = true)
-            .WithTools<McpReadTools>(Json());
+            .WithTools<McpReadTools>(Json())
+            .WithTools<McpWriteTools>(Json());
         return services;
     }
 

@@ -13,6 +13,9 @@ public class TestUser : ICurrentUser
     public Guid? OrganizationId { get; init; }
     public bool IsNational { get; init; }
 
+    /// <summary>Nome da chave de IA, quando o teste age como uma IA pelo servidor MCP.</summary>
+    public string? Via { get; init; }
+
     public Guid RequireId() => Id ?? throw new AppException("Sessao invalida.", 401);
 
     /// <summary>Sem login (rotas publicas: entrar, link de acesso).</summary>

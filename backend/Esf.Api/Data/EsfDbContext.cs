@@ -32,6 +32,9 @@ public class EsfDbContext : DbContext
     /// <summary>Quem esta logado (ou quem pediu a tarefa em segundo plano): o historico de alteracoes grava em nome dele.</summary>
     public Guid? CurrentUserId => _currentUser?.Id;
 
+    /// <summary>Nome da chave de IA quando quem age e uma IA em nome da pessoa (vai para o historico: "via IA").</summary>
+    public string? CurrentVia => _currentUser?.Via;
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Volunteer> Volunteers => Set<Volunteer>();
     public DbSet<Project> Projects => Set<Project>();
@@ -426,6 +429,7 @@ public class EsfDbContext : DbContext
             e.Property(x => x.UserName).HasMaxLength(160).IsRequired();
             e.Property(x => x.EntityType).HasMaxLength(40).IsRequired();
             e.Property(x => x.EntityLabel).HasMaxLength(300).IsRequired();
+            e.Property(x => x.Via).HasMaxLength(80);
             e.HasIndex(x => x.At);
             e.HasIndex(x => x.ProjectId);
             e.HasIndex(x => x.UserId);

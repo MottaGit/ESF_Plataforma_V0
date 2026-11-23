@@ -205,7 +205,14 @@ export function AuditSection() {
               <li key={entry.id} className="audit__item">
                 <div className="audit__head">
                   <span className="audit__what">
-                    <strong>{entry.userName}</strong> {describe(entry)}
+                    <strong>{entry.userName}</strong>{' '}
+                    {/* Feito por uma IA em nome da pessoa (servidor MCP), com a chave dela. */}
+                    {entry.via ? (
+                      <span className="text-muted" title={`Pela chave "${entry.via}"`}>
+                        (via IA: {entry.via}){' '}
+                      </span>
+                    ) : null}
+                    {describe(entry)}
                   </span>
                   <span className="audit__when">{formatDateTime(entry.at)}</span>
                 </div>

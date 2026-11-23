@@ -105,6 +105,7 @@ export interface AuditEntryDto {
   projectId: string | null;
   projectName: string | null;
   changes: AuditChange[];
+  via: string | null;
 }
 
 export interface AuditPageDto {

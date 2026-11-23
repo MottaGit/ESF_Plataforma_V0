@@ -15,7 +15,9 @@ public record AuditEntryDto(
     string EntityLabel,
     Guid? ProjectId,
     string? ProjectName,
-    List<AuditChange> Changes);
+    List<AuditChange> Changes,
+    // Feito por uma IA em nome da pessoa: nome da chave usada (null: feito na tela).
+    string? Via);
 
 public record AuditPageDto(List<AuditEntryDto> Items, bool HasMore);
 

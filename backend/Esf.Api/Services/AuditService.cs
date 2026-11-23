@@ -90,7 +90,8 @@ public partial class AuditService
                 Resolve(r.EntityLabel),
                 r.ProjectId,
                 r.ProjectId.HasValue ? projects.GetValueOrDefault(r.ProjectId.Value) : null,
-                changes[r.Id].Select(c => new AuditChange(c.Field, Resolve(c.Before), Resolve(c.After))).ToList()))
+                changes[r.Id].Select(c => new AuditChange(c.Field, Resolve(c.Before), Resolve(c.After))).ToList(),
+                r.Via))
             .ToList();
 
         return new AuditPageDto(items, hasMore);

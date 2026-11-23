@@ -29,4 +29,7 @@ public class AuditEntry
 
     /// <summary>Campos alterados em JSON: [{ "field": "Status", "before": "...", "after": "..." }].</summary>
     public string? Changes { get; set; }
+
+    /// <summary>Feito por uma IA em nome da pessoa: o nome da chave de acesso usada (null: feito na tela).</summary>
+    public string? Via { get; set; }
 }

@@ -14,6 +14,9 @@ public interface ICurrentUser
     /// <summary>Faz parte da gestao nacional.</summary>
     bool IsNational { get; }
     Guid RequireId();
+
+    /// <summary>Nome da chave de IA quando o pedido vem de uma IA pelo servidor MCP (null: a propria pessoa).</summary>
+    string? Via => null;
 }
 
 public class CurrentUser : ICurrentUser
@@ -45,6 +48,8 @@ public class CurrentUser : ICurrentUser
         Guid.TryParse(_principal?.FindFirst(OrganizationClaim)?.Value, out var id) ? id : null;
 
     public bool IsNational => _principal?.FindFirst(NationalClaim) is not null;
+
+    public string? Via => _principal?.FindFirst(AiKeyAuthentication.KeyNameClaim)?.Value;
 
     public Guid RequireId() => Id ?? throw new AppException("Sessão inválida.", StatusCodes.Status401Unauthorized);
 }
