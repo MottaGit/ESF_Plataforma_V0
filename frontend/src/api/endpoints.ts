@@ -3,6 +3,9 @@ import { http } from './client';
 import { runFileJob, waitForJob } from './jobs';
 import type {
   AccessLink,
+  AiKeys,
+  CreateAiKeyPayload,
+  CreatedAiKey,
   AccessLinkInfo,
   BackgroundJob,
   Activity,
@@ -320,6 +323,14 @@ export const spreadsheetsApi = {
     const job = await http.request<BackgroundJob>('/api/spreadsheets/import', { method: 'POST', formData, query: { confirm } });
     return (await waitForJob(job)).result as ImportResult;
   }
+};
+
+/** Chaves de acesso para IA (servidor MCP): cada um as proprias; o administrador ve e revoga as do nucleo. */
+export const aiKeysApi = {
+  mine: () => http.request<AiKeys>('/api/ai-keys'),
+  nucleo: () => http.request<AiKeys>('/api/ai-keys/nucleo'),
+  create: (payload: CreateAiKeyPayload) => http.request<CreatedAiKey>('/api/ai-keys', { method: 'POST', body: payload }),
+  revoke: (id: string) => http.request<void>(`/api/ai-keys/${id}`, { method: 'DELETE' })
 };
 
 /** Google Drive do nucleo (so administradores): ligar a uma pasta, acompanhar e desligar. */

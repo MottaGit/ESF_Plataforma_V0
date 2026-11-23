@@ -452,6 +452,24 @@ export interface AuditFilters {
 /** Busca geral do topo: poucos resultados de cada tipo. */
 export type SearchResults = G.SearchResultsDto;
 
+// ---------- IA conectada (servidor MCP) ----------
+
+/** Chave de acesso para IA (Configuracoes › Conectar uma IA). O codigo so vem na criacao (CreatedAiKey). */
+export type AiKey = G.AiKeyDto;
+
+/** Leitura: so consultar. LeituraEscrita: consultar e gravar (nunca excluir). */
+export type AiKeyScope = G.AiKeyScope;
+
+/** Endereco do servidor MCP e as chaves. */
+export type AiKeys = G.AiKeysDto;
+
+export type CreatedAiKey = G.CreatedAiKeyDto;
+
+export interface CreateAiKeyPayload {
+  name: string;
+  scope: AiKeyScope;
+}
+
 // ---------- Google Drive do nucleo ----------
 
 /** Configuracoes › Google Drive: a pasta ligada e como anda a rotina que cria as pastas e copia os arquivos. */

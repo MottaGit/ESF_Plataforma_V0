@@ -28,7 +28,8 @@ const ENTITY_TYPES = [
   'Parceiro do programa',
   'Usuário',
   'Organização',
-  'Planilha'
+  'Planilha',
+  'Chave de IA'
 ];
 
 /** "alterou a atividade", "criou o projeto"... (Equipe tem frase propria). */
@@ -63,6 +64,12 @@ function describe(entry: AuditEntry) {
     if (entry.action === 'Created') return `lançou horas: ${entry.entityLabel}`;
     if (entry.action === 'Deleted') return `apagou horas lançadas: ${entry.entityLabel}`;
     return `corrigiu horas lançadas: ${entry.entityLabel}`;
+  }
+  if (entry.entityType === 'Chave de IA') {
+    if (entry.action === 'Created') return `criou a chave de IA ${entry.entityLabel}`;
+    if (entry.action === 'Deleted') return `excluiu a chave de IA ${entry.entityLabel}`;
+    // Nome e permissao nao mudam depois de criada: alterar e revogar.
+    return `revogou a chave de IA ${entry.entityLabel}`;
   }
   if (entry.entityType === 'Histórico de status') {
     if (entry.action === 'Created') return `registrou no histórico de status: ${entry.entityLabel}`;
