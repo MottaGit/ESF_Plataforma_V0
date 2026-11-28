@@ -465,9 +465,34 @@ export type AiKeys = G.AiKeysDto;
 
 export type CreatedAiKey = G.CreatedAiKeyDto;
 
+/** Chave: colada na IA (Claude Code). OAuth: conector com login (claude.ai, app do Claude, ChatGPT). */
+export type AiKeyKind = G.AiKeyKind;
+
 export interface CreateAiKeyPayload {
   name: string;
   scope: AiKeyScope;
+}
+
+/** Tela /autorizar: o que mostrar sobre o aplicativo de IA que pediu a conexao. */
+export type OAuthAuthorizationInfo = G.OAuthAuthorizationInfoDto;
+
+export type OAuthRedirect = G.OAuthRedirectDto;
+
+/** Parametros do pedido do aplicativo (vem no endereco da tela), repassados a API. */
+export interface OAuthAuthorizationPayload {
+  responseType: string | null;
+  clientId: string | null;
+  redirectUri: string | null;
+  state: string | null;
+  codeChallenge: string | null;
+  codeChallengeMethod: string | null;
+  scope: string | null;
+  resource: string | null;
+}
+
+export interface OAuthDecisionPayload extends OAuthAuthorizationPayload {
+  approve: boolean;
+  grantedScope: AiKeyScope;
 }
 
 // ---------- Google Drive do nucleo ----------

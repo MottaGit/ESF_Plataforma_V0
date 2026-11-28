@@ -207,7 +207,8 @@ public static class AuditTrail
         ActivityChecklistItem c => ("Checklist", $"{c.Activity?.Title ?? "Tarefa"}: {c.Text}", c.Id, c.Activity?.ProjectId),
         ActivityComment c => ("Comentário", $"{c.Activity?.Title ?? "Tarefa"}: {Truncate(c.Text, 80)}", c.Id, c.Activity?.ProjectId),
         Organization o => ("Organização", o.Name, o.Id, null),
-        AiAccessKey k => ("Chave de IA", $"{k.Name} ({k.Prefix}…)", k.Id, null),
+        AiAccessKey k => ("Chave de IA",
+            k.Kind == AiKeyKind.OAuth ? $"{k.Name} (conectada pelo login)" : $"{k.Name} ({k.Prefix}…)", k.Id, null),
         _ => ("Registro", entity.GetType().Name, Guid.Empty, null)
     };
 

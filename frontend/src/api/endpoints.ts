@@ -6,6 +6,10 @@ import type {
   AiKeys,
   CreateAiKeyPayload,
   CreatedAiKey,
+  OAuthAuthorizationInfo,
+  OAuthAuthorizationPayload,
+  OAuthDecisionPayload,
+  OAuthRedirect,
   AccessLinkInfo,
   BackgroundJob,
   Activity,
@@ -331,6 +335,14 @@ export const aiKeysApi = {
   nucleo: () => http.request<AiKeys>('/api/ai-keys/nucleo'),
   create: (payload: CreateAiKeyPayload) => http.request<CreatedAiKey>('/api/ai-keys', { method: 'POST', body: payload }),
   revoke: (id: string) => http.request<void>(`/api/ai-keys/${id}`, { method: 'DELETE' })
+};
+
+/** Tela /autorizar: conferir o pedido de um aplicativo de IA (OAuth) e autorizar ou recusar. */
+export const oauthApi = {
+  check: (payload: OAuthAuthorizationPayload) =>
+    http.request<OAuthAuthorizationInfo>('/api/oauth/authorization/check', { method: 'POST', body: payload }),
+  decide: (payload: OAuthDecisionPayload) =>
+    http.request<OAuthRedirect>('/api/oauth/authorization', { method: 'POST', body: payload })
 };
 
 /** Google Drive do nucleo (so administradores): ligar a uma pasta, acompanhar e desligar. */

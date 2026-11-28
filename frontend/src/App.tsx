@@ -17,6 +17,7 @@ function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
   return lazy(() => load().then((module) => ({ default: module[name] as ComponentType })));
 }
 
+const AuthorizePage = page(() => import('./pages/AuthorizePage'), 'AuthorizePage');
 const FirstAccessPage = page(() => import('./pages/FirstAccessPage'), 'FirstAccessPage');
 const HelpPage = page(() => import('./pages/HelpPage'), 'HelpPage');
 const NationalPage = page(() => import('./pages/NationalPage'), 'NationalPage');
@@ -52,6 +53,15 @@ export function App() {
               <Route path="/privacidade" element={<PrivacyPage />} />
               {/* Pagina publica do programa: sem login, para parceiros e financiadores. */}
               <Route path="/publico/:token" element={<PublicProgramPage />} />
+              {/* Tela Autorizar do login OAuth das IAs: fora do menu, mas so com sessao (o login volta para ca). */}
+              <Route
+                path="/autorizar"
+                element={
+                  <ProtectedRoute>
+                    <AuthorizePage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 element={
                   <ProtectedRoute>

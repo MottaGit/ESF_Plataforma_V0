@@ -18,14 +18,17 @@ const scopeLabel: Record<AiKeyScope, string> = {
 };
 
 function keyStatus(key: AiKey) {
+  // Conexao pelo login: a validade anda sozinha enquanto o aplicativo usa.
+  if (key.kind === 'OAuth' && key.isActive) return 'Conectada';
   if (key.revokedAt) return `Revogada em ${formatDate(key.revokedAt)}`;
   if (!key.isActive) return `Venceu em ${formatDate(key.expiresAt)}`;
   return `Vale até ${formatDate(key.expiresAt)}`;
 }
 
 /**
- * Configuracoes › Conectar uma IA: chaves com que uma IA (Claude, ChatGPT...) entra no servidor MCP da plataforma e
- * age como a pessoa, com as mesmas permissoes da tela. Cada um cuida das proprias; o administrador ve as do nucleo.
+ * Configuracoes › Conectar uma IA: como uma IA entra no servidor MCP da plataforma, pelo login (OAuth: claude.ai,
+ * ChatGPT) ou por chave colada (Claude Code), e age como a pessoa, com as mesmas permissoes da tela. Cada um cuida das
+ * proprias conexoes; o administrador ve as do nucleo.
  */
 export function AiKeysSection() {
   const { isAdmin } = useAuth();
@@ -59,12 +62,22 @@ export function AiKeysSection() {
     try {
       await aiKeysApi.revoke(revoking.id);
       setRevoking(null);
-      notify('Chave revogada. A IA não entra mais com ela.');
+      notify(revoking.kind === 'OAuth' ? 'IA desconectada.' : 'Chave revogada. A IA não entra mais com ela.');
       await load();
     } catch (err) {
       notifyError(err instanceof ApiError ? err.message : 'Não foi possível revogar a chave.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function copyUrl() {
+    if (!mine) return;
+    try {
+      await navigator.clipboard.writeText(mine.mcpUrl);
+      notify('Endereço copiado.');
+    } catch {
+      notifyError('Não foi possível copiar. Selecione o endereço e copie à mão.');
     }
   }
 
@@ -76,40 +89,57 @@ export function AiKeysSection() {
       <section className="panel">
         <div className="panel__head">
           <h2>Conectar uma IA</h2>
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Criar chave
-          </Button>
         </div>
         <div className="panel__body">
           <p className="spreadsheets__text">
-            Com uma chave, uma IA como o Claude ou o ChatGPT consulta a plataforma e, se você deixar, cria tarefas,
-            comenta, registra andamento, lança horas e atualiza indicadores, <strong>como você</strong>: no seu núcleo e
-            só com o que você já pode fazer aqui. Ela nunca exclui nada, e o que ela gravar aparece no histórico como
-            feito por você "via IA".
+            Uma IA conectada consulta a plataforma e, se você deixar, cria tarefas, comenta, registra andamento, lança
+            horas e atualiza indicadores, <strong>como você</strong>: no seu núcleo e só com o que você já pode fazer
+            aqui. Ela nunca exclui nada, e o que ela gravar aparece no histórico como feito por você "via IA".
           </p>
-          <p className="drive-note">
+          <ol className="import-steps">
+            <li>
+              <div>
+                <strong>No Claude (claude.ai ou aplicativo) ou no ChatGPT:</strong> adicione um conector personalizado
+                com este endereço e entre com seu e-mail e senha da plataforma quando ele pedir.
+                <span className="drive-email">
+                  <code>{mine.mcpUrl}</code>
+                  <button type="button" className="btn btn--sm btn--ghost" onClick={() => void copyUrl()}>
+                    Copiar
+                  </button>
+                </span>
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>No Claude Code (ou VS Code, Cursor):</strong> crie uma chave e cole no terminal o comando que
+                aparece.
+              </div>
+              <Button onClick={() => setCreating(true)}>Criar chave</Button>
+            </li>
+          </ol>
+          <p className="drive-note mt-16">
             O que a IA consultar vai para o serviço da IA que você escolheu. Não use uma chave em computador de outra
-            pessoa, e revogue a que não usar mais.
+            pessoa, e desconecte o que não usar mais.
           </p>
         </div>
       </section>
 
       <section className="panel">
         <div className="panel__head">
-          <h2>Minhas chaves</h2>
+          <h2>Minhas conexões</h2>
         </div>
         <div className="panel__body">
-          <KeysTable keys={mine.keys} onRevoke={setRevoking} emptyTitle="Você ainda não criou nenhuma chave" />
+          <KeysTable keys={mine.keys} onRevoke={setRevoking} emptyTitle="Nenhuma IA conectada ainda" />
         </div>
       </section>
 
       {nucleo ? (
         <section className="panel">
           <div className="panel__head">
-            <h2>Chaves do núcleo</h2>
+            <h2>Conexões do núcleo</h2>
           </div>
           <div className="panel__body">
-            <KeysTable keys={nucleo} onRevoke={setRevoking} showOwner emptyTitle="Ninguém do núcleo criou chave ainda" />
+            <KeysTable keys={nucleo} onRevoke={setRevoking} showOwner emptyTitle="Ninguém do núcleo conectou uma IA ainda" />
           </div>
         </section>
       ) : null}
@@ -130,9 +160,13 @@ export function AiKeysSection() {
 
       {revoking ? (
         <ConfirmDialog
-          title="Revogar a chave?"
-          message={`A IA que usa "${revoking.name}" para de entrar na plataforma no próximo pedido. Não dá para desfazer: para conectar de novo, crie outra chave.`}
-          confirmLabel="Revogar"
+          title={revoking.kind === 'OAuth' ? `Desconectar ${revoking.name}?` : 'Revogar a chave?'}
+          message={
+            revoking.kind === 'OAuth'
+              ? `${revoking.name} para de entrar na plataforma no próximo pedido. Para usar de novo, conecte outra vez pelo aplicativo.`
+              : `A IA que usa "${revoking.name}" para de entrar na plataforma no próximo pedido. Não dá para desfazer: para conectar de novo, crie outra chave.`
+          }
+          confirmLabel={revoking.kind === 'OAuth' ? 'Desconectar' : 'Revogar'}
           destructive
           busy={busy}
           onConfirm={() => void revoke()}
@@ -160,7 +194,7 @@ function KeysTable({
       <table className="table table--cards">
         <thead>
           <tr>
-            <th>Chave</th>
+            <th>Conexão</th>
             {showOwner ? <th>Pessoa</th> : null}
             <th>Permissão</th>
             <th>Último uso</th>
@@ -176,7 +210,13 @@ function KeysTable({
               <td className="cell--main">
                 <div className="table__primary">{key.name}</div>
                 <div className="table__secondary">
-                  <code>{key.prefix}…</code> · criada em {formatDate(key.createdAt)}
+                  {key.kind === 'OAuth' ? (
+                    <>conectada pelo login em {formatDate(key.createdAt)}</>
+                  ) : (
+                    <>
+                      chave <code>{key.prefix}…</code> · criada em {formatDate(key.createdAt)}
+                    </>
+                  )}
                 </div>
               </td>
               {showOwner ? <td data-label="Pessoa">{key.userName}</td> : null}
@@ -192,8 +232,8 @@ function KeysTable({
                       small
                       variant="ghost"
                       icon={<IconTrash size={15} />}
-                      title="Revogar"
-                      aria-label={`Revogar a chave ${key.name}`}
+                      title={key.kind === 'OAuth' ? 'Desconectar' : 'Revogar'}
+                      aria-label={`${key.kind === 'OAuth' ? 'Desconectar' : 'Revogar a chave'} ${key.name}`}
                       onClick={() => onRevoke(key)}
                     />
                   </div>
