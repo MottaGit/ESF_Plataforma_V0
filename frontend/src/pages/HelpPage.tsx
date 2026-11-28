@@ -247,12 +247,20 @@ const SECTIONS: HelpSection[] = [
       {
         question: 'Dá para pedir coisas da plataforma ao Claude ou ao ChatGPT?',
         answer: (
-          <p>
-            Sim. Em <strong>Minha conta</strong> (ou <strong>Configurações</strong>, na coordenação), abra{' '}
-            <strong>Conectar uma IA</strong> e crie uma chave. A tela mostra o que colar na IA. Ela age como você, só com
-            o que você já pode fazer aqui, nunca exclui nada, e o que ela gravar aparece no histórico como "via IA". Se
-            não for mais usar, revogue a chave na mesma tela.
-          </p>
+          <>
+            <p>
+              Sim. Em <strong>Minha conta</strong> (ou <strong>Configurações</strong>, na coordenação), abra{' '}
+              <strong>Conectar uma IA</strong> e copie o endereço. No Claude ou no ChatGPT, adicione um conector
+              personalizado com ele: a plataforma pede seu login e você escolhe se a IA só consulta ou também grava. No
+              Claude Code, crie uma chave na mesma tela e cole o comando que aparece.
+            </p>
+            <p>
+              Depois é só pedir, por exemplo: "quais tarefas minhas estão atrasadas?", "cria a tarefa Comprar cimento no
+              projeto da horta para sexta" ou "registra no projeto X: visita técnica hoje, 3 horas". A IA age como você,
+              nunca exclui nada, não mexe em projetos nem envia fotos, e o que ela gravar aparece no histórico como "via
+              IA". Para desconectar, use a mesma tela.
+            </p>
+          </>
         )
       }
     ]
@@ -357,6 +365,16 @@ const SECTIONS: HelpSection[] = [
             Drive compartilhado, adicionar a conta da plataforma como <strong>Gerente de conteúdo</strong> e colar o link
             da pasta. Cada programa e projeto em aberto ganha uma pasta lá, com cópia das fotos e documentos. Funciona num
             sentido só: o que for feito direto no Drive não volta para a plataforma.
+          </p>
+        )
+      },
+      {
+        question: 'Como vejo as IAs conectadas no núcleo?',
+        answer: (
+          <p>
+            Em <strong>Configurações › Conectar uma IA</strong>, os administradores veem as conexões de todos do núcleo,
+            com o último uso, e podem desconectar qualquer uma. Desativar o acesso de alguém desconecta as IAs dessa
+            pessoa.
           </p>
         )
       }

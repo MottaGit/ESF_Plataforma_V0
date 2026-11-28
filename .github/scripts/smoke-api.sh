@@ -292,6 +292,87 @@ if [[ -n $ai_key ]]; then
   deny "$ai_key" POST /mcp 401
 fi
 
+echo "== Login OAuth das IAs (como o claude.ai e o ChatGPT conectam)"
+# Sem token, o /mcp aponta onde estao os metadados do login (RFC 9728).
+challenge=$(curl -sS -o /dev/null -D - -X POST "$API/mcp" -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' -d '{}' | tr -d '\r') || challenge=""
+if grep -qi '^www-authenticate:.*resource_metadata=' <<< "$challenge"; then
+  echo "ok   401 POST   /mcp (aponta os metadados do login)"
+else
+  fail "MCP sem descoberta" "O 401 do /mcp não traz resource_metadata no WWW-Authenticate."
+fi
+call - GET /.well-known/oauth-protected-resource/mcp
+expect '(.resource | endswith("/mcp")) and (.authorization_servers | length == 1)' 'Metadados do recurso incompletos.'
+mcp_resource=$(field '.resource')
+call - GET /.well-known/oauth-authorization-server
+expect '(.code_challenge_methods_supported | index("S256")) and (.authorization_endpoint | endswith("/autorizar")) and .authorization_response_iss_parameter_supported' \
+  'Metadados do servidor de autorização incompletos.'
+
+redirect="https://claude.ai/api/mcp/auth_callback"
+call - POST /oauth/register "${JSON[@]}" -d "{\"redirect_uris\":[\"$redirect\"],\"client_name\":\"Claude (smoke)\"}"
+expect '.token_endpoint_auth_method == "none"' 'O registro dinâmico não devolveu um cliente público.'
+oauth_client=$(field '.client_id')
+# Endereco de volta desconhecido: recusado (um aplicativo falso nao recebe o codigo).
+status=$(curl -sS -o "$BODY" -w '%{http_code}' -X POST "$API/oauth/register" "${JSON[@]}" \
+  -d '{"redirect_uris":["https://golpe.example/callback"],"client_name":"Golpe"}') || status="curl-erro-$?"
+if [[ $status == 400 ]] && jq -e '.error == "invalid_redirect_uri"' "$BODY" > /dev/null 2>&1; then
+  echo "ok   400 POST   /oauth/register (endereço de volta desconhecido, recusado)"
+else
+  fail "Registro aberto demais" "Registro com endereço de volta desconhecido respondeu $status."
+fi
+
+if [[ -n $oauth_client && -n $mcp_resource ]]; then
+  verifier=$(head -c 48 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')
+  code_challenge=$(printf '%s' "$verifier" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=\n')
+  authorization="\"responseType\":\"code\",\"clientId\":\"$oauth_client\",\"redirectUri\":\"$redirect\",\"state\":\"smoke\",\"codeChallenge\":\"$code_challenge\",\"codeChallengeMethod\":\"S256\",\"scope\":\"mcp:leitura\",\"resource\":\"$mcp_resource\""
+  call "$user" POST /api/oauth/authorization/check "${JSON[@]}" -d "{$authorization}"
+  expect '.clientName == "Claude (smoke)" and .redirectHost == "claude.ai"' 'A tela Autorizar não reconheceu o aplicativo.'
+  call "$user" POST /api/oauth/authorization "${JSON[@]}" -d "{$authorization,\"approve\":true,\"grantedScope\":\"Leitura\"}"
+  back=$(field '.redirectTo')
+  oauth_code=$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<< "$back")
+  if [[ $back != "$redirect"* || -z $oauth_code || $back != *"state=smoke"* || $back != *"iss="* ]]; then
+    fail "Autorizar sem código" "O Autorizar não voltou para o aplicativo com code, state e iss: $back"
+  fi
+  call - POST /oauth/token --data-urlencode grant_type=authorization_code --data-urlencode "code=$oauth_code" \
+    --data-urlencode "client_id=$oauth_client" --data-urlencode "redirect_uri=$redirect" \
+    --data-urlencode "code_verifier=$verifier" --data-urlencode "resource=$mcp_resource"
+  expect '.token_type == "Bearer" and (.access_token | startswith("esf_")) and (.refresh_token | length > 20)' 'O token do OAuth não veio.'
+  oauth_access=$(field '.access_token')
+  oauth_refresh=$(field '.refresh_token')
+
+  if [[ -n $oauth_access ]]; then
+    mcp_version=""
+    mcp "$oauth_access" '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke-oauth","version":"1"}}}' "initialize (OAuth)"
+    mcp_version=$(field '.result.protocolVersion')
+    mcp "$oauth_access" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"quem_sou_eu","arguments":{}}}' "quem_sou_eu (OAuth)"
+    expect '(.result.content[0].text | fromjson | .chave == "Claude (smoke)" and (.podeGravar | not))' \
+      'O token do OAuth não chegou ao /mcp como a pessoa, com a permissão escolhida.'
+
+    call - POST /oauth/token --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$oauth_refresh" \
+      --data-urlencode "client_id=$oauth_client"
+    expect '.access_token != null' 'A renovação do token do OAuth falhou.'
+    renewed=$(field '.access_token')
+    deny "$oauth_access" POST /mcp 401
+
+    # Desconectar na tela corta o aplicativo.
+    call "$user" GET /api/ai-keys
+    connection=$(jq -r '.keys | map(select(.kind == "OAuth" and .isActive)) | .[0].id // empty' "$BODY")
+    if [[ -n $connection ]]; then call "$user" DELETE "/api/ai-keys/$connection"; fi
+    deny "$renewed" POST /mcp 401
+  fi
+
+  # O mesmo codigo de novo: recusado (por ultimo, porque reusar o codigo revoga a conexao feita com ele).
+  status=$(curl -sS -o "$BODY" -w '%{http_code}' -X POST "$API/oauth/token" \
+    --data-urlencode grant_type=authorization_code --data-urlencode "code=$oauth_code" \
+    --data-urlencode "client_id=$oauth_client" --data-urlencode "redirect_uri=$redirect" \
+    --data-urlencode "code_verifier=$verifier") || status="curl-erro-$?"
+  if [[ $status == 400 ]] && jq -e '.error == "invalid_grant"' "$BODY" > /dev/null 2>&1; then
+    echo "ok   400 POST   /oauth/token (código usado duas vezes, recusado)"
+  else
+    fail "Código reutilizável" "O mesmo código do OAuth trocado de novo respondeu $status."
+  fi
+fi
+
 echo
 echo "== Sem Swagger e com limite de tentativas no login"
 deny - GET "/swagger/v1/swagger.json" 404

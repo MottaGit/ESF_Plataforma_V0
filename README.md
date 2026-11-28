@@ -977,22 +977,33 @@ programa (linha do nome), o link **Pasta no Drive** abre a pasta em outra aba, p
 compartilhado; quem entra no Drive continua sendo decidido no próprio Drive. Tudo acontece por uma rotina em segundo
 plano (ver Arquitetura): com o Google fora do ar, a plataforma segue normal e a rotina tenta de novo mais tarde.
 
-**Conectar uma IA (servidor MCP)** — em Configurações › Conectar uma IA (todos que são de um núcleo; a conta só da
-gestão nacional não vê a aba), a pessoa cria uma **chave de acesso** para uma IA como o Claude ou o ChatGPT consultar a
-plataforma e, se ela deixar, gravar nela **como a própria pessoa**: no núcleo dela e só com o que ela já pode fazer na
-tela. **Criar chave** pede um nome ("Claude do notebook") e a permissão: **Só consultar** (projetos, tarefas,
-andamento, indicadores, horas, o resumo do Início e a busca) ou **Consultar e gravar** (também criar e atualizar tarefa,
-mudar a situação, comentar, marcar item do checklist, registrar andamento sem fotos, lançar horas e atualizar o valor de
-indicador). A IA **nunca exclui** nada, não cria nem edita projeto, não conclui projeto e não vê dados pessoais: de
-voluntário, só o nome. A chave aparece **uma vez só**, numa janela com **Copiar**, junto do endereço do servidor (o
-`/mcp` da API) e do comando pronto para o Claude Code (`claude mcp add --transport http esf <endereço> --header
-"Authorization: Bearer <chave>"`); em outra IA, adiciona-se um servidor MCP do tipo HTTP com esse endereço e cabeçalho.
-Cada chave vale 90 dias (`Mcp:KeyLifetimeDays`), cada pessoa tem até 10 valendo, e a lista **Minhas chaves** mostra a
-permissão, o último uso e a situação, com **Revogar** (com confirmação; a IA para de entrar no pedido seguinte). O
-administrador vê também **Chaves do núcleo**, de todos, e revoga qualquer uma. Desativar um acesso revoga as chaves da
+**Conectar uma IA (servidor MCP)** — uma IA como o Claude ou o ChatGPT pode consultar a plataforma e, se a pessoa
+deixar, gravar nela **como a própria pessoa**: no núcleo dela e só com o que ela já pode fazer na tela. São duas
+permissões: **Só consultar** (projetos, tarefas, andamento, indicadores, horas, o resumo do Início e a busca) ou
+**Consultar e gravar** (também criar e atualizar tarefa, mudar a situação, comentar, marcar item do checklist, registrar
+andamento sem fotos, lançar horas e atualizar o valor de indicador). A IA **nunca exclui** nada, não cria nem edita
+projeto, não conclui projeto e não vê dados pessoais: de voluntário, só o nome. A aba Configurações › **Conectar uma IA**
+(todos que são de um núcleo; a conta só da gestão nacional não vê) mostra os dois jeitos de conectar:
+
+- **Pelo login (claude.ai, aplicativo do Claude, ChatGPT):** a pessoa adiciona um conector personalizado com o endereço
+  do servidor (o `/mcp` da API, que a aba mostra com **Copiar**). O aplicativo abre a tela **Autorizar** (`/autorizar`;
+  sem sessão, passa antes pelo login e volta): "**Claude** quer acessar a plataforma como você, no núcleo …", com a
+  escolha da permissão (começa em Só consultar), **Autorizar** e **Recusar**, e "depois, você volta para claude.ai".
+  Autorizado, o aplicativo recebe um token que vale 1 hora e renova sozinho; a conexão vale 90 dias desde o último uso.
+  Conectar de novo o mesmo aplicativo troca a conexão anterior. Por baixo é OAuth 2.1, como pede a especificação do MCP
+  (ver Arquitetura).
+- **Por chave (Claude Code, VS Code, Cursor):** **Criar chave** pede um nome ("Claude do notebook") e a permissão. A
+  chave aparece **uma vez só**, numa janela com **Copiar**, junto do endereço e do comando pronto para o Claude Code
+  (`claude mcp add --transport http esf <endereço> --header "Authorization: Bearer <chave>"`); em outra ferramenta,
+  adiciona-se um servidor MCP do tipo HTTP com esse endereço e cabeçalho. Cada chave vale 90 dias
+  (`Mcp:KeyLifetimeDays`) e cada pessoa tem até 10 valendo.
+
+A lista **Minhas conexões** mostra chaves e conexões pelo login, com a permissão, o último uso e a situação, e
+**Revogar** (chave) ou **Desconectar** (login), com confirmação: a IA para de entrar no pedido seguinte. O administrador
+vê também **Conexões do núcleo**, de todos, e revoga qualquer uma. Desativar um acesso revoga as chaves e conexões da
 pessoa (reativar não as traz de volta). Perfil e núcleo são lidos a cada pedido, então mudar o perfil vale na hora. O
-que a IA grava entra no histórico de alterações como feito pela pessoa, com "(via IA: nome da chave)"; criar e revogar
-chave também entram. Ver **Servidor MCP** em Arquitetura.
+que a IA grava entra no histórico de alterações como feito pela pessoa, com "(via IA: nome da chave ou do aplicativo)";
+criar, conectar e revogar também entram. Ver **Servidor MCP** em Arquitetura.
 
 **Privacidade (LGPD)** — a política de privacidade e os termos de uso ficam em `/privacidade`, aberta a qualquer pessoa
 (link na tela de login). No primeiro acesso, e de novo sempre que o texto muda, uma janela pede o aceite antes de usar
@@ -1142,6 +1153,33 @@ gravar" (`McpAccess`) e conferem os mesmos atributos dos formulários. As rotas 
 perfil; um teste (`McpWriteToolsTests`) avisa se alguma passar a exigir. Erro de regra (`AppException`) chega à IA com a
 mensagem em português. Cada chave tem um limite de 120 pedidos por minuto.
 
+**Login OAuth das IAs** — a própria API é o servidor de autorização (`Services/OAuthService.cs`, rotas em
+`Mcp/OAuthEndpoints.cs`), seguindo a especificação de autorização do MCP:
+- **Descoberta:** sem token, o `/mcp` responde 401 com `WWW-Authenticate: Bearer resource_metadata="…"` (RFC 9728),
+  que aponta `/.well-known/oauth-protected-resource/mcp` (o recurso e o servidor de autorização); este aponta
+  `/.well-known/oauth-authorization-server` (RFC 8414: emissor, tela de autorizar, token, registro, só `code` com PKCE
+  `S256`, cliente público sem segredo, `iss` na volta).
+- **Registro dinâmico** (`POST /oauth/register`, RFC 7591): anônimo, guarda o nome e os endereços de volta em
+  `OAuthClients` (sem núcleo). Só aceita voltar para endereços locais (`http://localhost`, `127.0.0.1`, usados por
+  aplicativos instalados) ou que comecem por um de `Mcp:OAuthRedirectPrefixes` (claude.ai, claude.com, chatgpt.com,
+  vscode.dev, Cursor), com o host conferido exatamente: um aplicativo falso não consegue receber o código.
+- **Autorizar:** a `authorization_endpoint` é a tela `/autorizar` do site, que repassa os parâmetros a
+  `/api/oauth/authorization` (com o login da tela). Pedido errado (cliente desconhecido, endereço de volta diferente do
+  registrado, sem PKCE `S256`, `resource` de outro servidor) aparece na tela e nunca volta para o aplicativo. Autorizado,
+  grava em `OAuthAuthorizationCodes` o hash de um código que vale 2 minutos e uma vez só, e volta com `code`, `state` e
+  `iss` (RFC 9207).
+- **Token** (`POST /oauth/token`, formulário): troca o código conferindo cliente, endereço de volta, `code_verifier` e
+  `resource` (RFC 8707). Cria a conexão (`AiAccessKeys`, `Kind = OAuth`, nome = o do aplicativo) com token de acesso de
+  1 hora (`Mcp:AccessTokenMinutes`) e de renovação; o histórico registra em nome de quem autorizou (o pedido não tem
+  login, então `AuditTrail.RecordAsync` à mão, com o núcleo fixado por `OrganizationOverride`). Usar o código de novo
+  revoga a conexão feita com ele. A renovação troca os dois tokens (o antigo deixa de valer) e estende a conexão por
+  `Mcp:KeyLifetimeDays`.
+- **Erros e CORS:** os erros saem no formato do OAuth (`{ error, error_description }`) e o token sai com
+  `Cache-Control: no-store`. As rotas públicas e o `/mcp` aceitam qualquer origem (o acesso é por token, nunca por
+  cookie), com limite de 120 pedidos por minuto por endereço no registro e no token.
+- **Mesma conferência das chaves:** o `/mcp` confere token de acesso e chave do mesmo jeito (`AiKeyAuthentication`),
+  mais o vencimento do token. Os endereços públicos vêm de `McpUrls` (`Mcp:PublicUrl`, `Mcp:FrontendUrl`).
+
 **Bibliotecas usadas:** Npgsql/EF Core (persistência), BCrypt.Net (hash de senha), JwtBearer (autenticação),
 QuestPDF (relatórios), ClosedXML (planilhas, licença MIT), Google.Apis.Drive.v3 (Google Drive, Apache 2.0),
 ModelContextProtocol.AspNetCore (servidor MCP, licença MIT), Swashbuckle (Swagger). No frontend: React, React Router e CSS próprio — sem framework de UI.
@@ -1227,7 +1265,9 @@ ESF_Plataforma_V0/
 | `StoredFiles` | conteúdo dos arquivos enviados (fotos, documentos, logo), servido em `/uploads/{nome}`; os documentos assinados são privados e não saem por lá |
 | `SignedDocuments` | termos de adesão de voluntários e autorizações de uso de imagem de projetos (arquivo assinado e data) |
 | `AuditEntries` | histórico de alterações: quem fez, quando, o quê e os campos alterados (antes e depois); `Via` guarda o nome da chave quando foi uma IA em nome da pessoa |
-| `AiAccessKeys` | chaves de acesso para IA (servidor MCP): dona, núcleo, nome, começo do código, hash do código, permissão (só consultar ou consultar e gravar), validade, último uso e revogação |
+| `AiAccessKeys` | chaves de acesso e conexões pelo login (OAuth) das IAs (servidor MCP): dona, núcleo, tipo (chave ou login), nome, começo do código, hash do código ou do token de acesso, permissão (só consultar ou consultar e gravar), validade, último uso e revogação; na conexão pelo login, também o cliente, o vencimento do token de acesso e o hash do de renovação |
+| `OAuthClients` | aplicativos de IA registrados sozinhos para o login OAuth (registro dinâmico): identificador, nome e endereços de volta permitidos; sem núcleo |
+| `OAuthAuthorizationCodes` | códigos do Autorizar: hash, cliente, endereço de volta, desafio PKCE, permissão escolhida, servidor, quem autorizou, validade (2 minutos), uso e a conexão criada |
 | `Notifications` | avisos do sininho para cada voluntário (atribuição, bloqueio, conclusão, reabertura, equipe, responsável, prazos de hoje/amanhã, menção e comentário), com data de leitura; os lidos são apagados após 30 dias e os não lidos após 60 |
 
 Chaves estrangeiras com `ON DELETE CASCADE` para o que pertence ao projeto (tarefas, indicadores, vínculos, arquivos)
@@ -1311,11 +1351,17 @@ que o limite da rota recebe 413.
 | PUT | `/api/drive` | liga (ou troca) a pasta da plataforma (`folderLink`), conferindo antes se a plataforma abre a pasta e cria coisas nela; os projetos em aberto ganham pasta em seguida (administrador) |
 | DELETE | `/api/drive` | desliga o Google Drive; o que já está lá fica (administrador) |
 | POST | `/api/drive/retry` | põe de volta na fila o que parou depois de muitas tentativas (administrador) |
-| GET | `/api/ai-keys` | as próprias chaves de IA e o endereço do servidor MCP (todos com núcleo) |
+| GET | `/api/ai-keys` | as próprias chaves e conexões de IA (pelo login também) e o endereço do servidor MCP (todos com núcleo) |
 | GET | `/api/ai-keys/nucleo` | todas as chaves de IA do núcleo, com a dona (administrador) |
 | POST | `/api/ai-keys` | cria uma chave (`name`, `scope`: `Leitura` ou `LeituraEscrita`); o código vem só nesta resposta |
 | DELETE | `/api/ai-keys/{id}` | revoga uma chave (a dona ou um administrador do núcleo) |
-| POST | `/mcp` | servidor MCP (HTTP sem estado) para IAs, só com `Authorization: Bearer <chave de IA>`; fora do Swagger. Ferramentas: `quem_sou_eu`, `buscar`, `listar_projetos`, `ver_projeto`, `listar_tarefas_do_projeto`, `minhas_proximas_tarefas`, `ver_tarefa`, `ver_andamento`, `ver_indicadores`, `ver_horas_do_projeto`, `resumo` e, com chave de gravar, `criar_tarefa`, `atualizar_tarefa`, `mudar_situacao_da_tarefa`, `comentar_tarefa`, `marcar_item_do_checklist`, `registrar_andamento`, `lancar_horas`, `atualizar_valor_do_indicador` |
+| POST | `/api/oauth/authorization/check` | tela Autorizar: confere o pedido do aplicativo de IA e devolve o nome dele, para onde volta, a pessoa e o núcleo (com login) |
+| POST | `/api/oauth/authorization` | tela Autorizar: autoriza (com a permissão escolhida) ou recusa; devolve o endereço de volta ao aplicativo, com o código ou com `access_denied` |
+| GET | `/.well-known/oauth-protected-resource[/mcp]` | metadados do recurso (RFC 9728), sem login; fora do Swagger |
+| GET | `/.well-known/oauth-authorization-server` | metadados do servidor de autorização (RFC 8414), sem login; fora do Swagger |
+| POST | `/oauth/register` | registro dinâmico de aplicativo de IA (RFC 7591), sem login; fora do Swagger |
+| POST | `/oauth/token` | troca o código (com PKCE) ou o token de renovação por tokens, sem login; fora do Swagger |
+| POST | `/mcp` | servidor MCP (HTTP sem estado) para IAs, só com `Authorization: Bearer <chave de IA ou token do login>`; sem ele, 401 com o endereço dos metadados; fora do Swagger. Ferramentas: `quem_sou_eu`, `buscar`, `listar_projetos`, `ver_projeto`, `listar_tarefas_do_projeto`, `minhas_proximas_tarefas`, `ver_tarefa`, `ver_andamento`, `ver_indicadores`, `ver_horas_do_projeto`, `resumo` e, com chave de gravar, `criar_tarefa`, `atualizar_tarefa`, `mudar_situacao_da_tarefa`, `comentar_tarefa`, `marcar_item_do_checklist`, `registrar_andamento`, `lancar_horas`, `atualizar_valor_do_indicador` |
 | GET/PUT/DELETE | `/api/users[/{id}]` | gestão de usuários (acesso novo só pelo voluntário, abaixo) |
 | POST | `/api/volunteers/{id}/access` | dá acesso ao voluntário (perfil; login = e-mail do cadastro) e devolve o link de primeiro acesso (administrador) |
 | POST | `/api/users/{id}/access-link` | link novo de acesso (primeiro acesso perdido ou senha esquecida); anula os anteriores (administrador) |
@@ -1360,9 +1406,9 @@ núcleo, que continua com o mesmo login e ganha o item **Nacional** no menu. Con
 Nacional, Ajuda e Minha conta (o resto é de dentro de um núcleo).
 
 Autenticação por JWT (HS256), senha com BCrypt. As regras ficam em `Common/Policies.cs` e nos atributos
-`[Authorize(Policy = ...)]` dos controllers. Uma IA conectada por chave (servidor MCP) age com o perfil da dona da chave,
-lido a cada pedido, e com menos ainda: não exclui nada, não mexe em projeto, voluntário nem acesso, e só grava com chave
-"Consultar e gravar". Qualquer perfil com núcleo pode criar chave.
+`[Authorize(Policy = ...)]` dos controllers. Uma IA conectada por chave ou pelo login (servidor MCP) age com o perfil
+da dona da conexão, lido a cada pedido, e com menos ainda: não exclui nada, não mexe em projeto, voluntário nem acesso,
+e só grava com a permissão "Consultar e gravar". Qualquer perfil com núcleo pode conectar uma IA.
 
 ---
 
@@ -1387,7 +1433,10 @@ Tudo por `appsettings.json` ou variáveis de ambiente (prefixo com `__` para se�
 | `GoogleDrive:ServiceAccountJson` | (vazio) | chave (o arquivo JSON inteiro) da conta de serviço do Google com que a plataforma entra no Drive dos núcleos. Vazia, Configurações › Google Drive avisa que a ligação não foi configurada. Ver **Google Drive: configurar a conta da plataforma** |
 | `Mcp:Enabled` | `true` | servidor MCP (`/mcp`) e criação de chaves de IA. Desligado, a rota não existe e criar chave dá erro |
 | `Mcp:KeyLifetimeDays` | `90` | validade de uma chave de IA nova, em dias |
-| `Mcp:PublicUrl` | (vazio = o endereço da própria API, pelo pedido) | endereço do `/mcp` mostrado em Conectar uma IA; defina se a API fica atrás de um proxy que muda o endereço (ex.: `https://api.exemplo.org/mcp`) |
+| `Mcp:PublicUrl` | (vazio = o endereço da própria API, pelo pedido) | endereço do `/mcp` mostrado em Conectar uma IA e base do login OAuth (emissor, `/oauth/*`); defina sempre que a API ficar atrás de um proxy que muda o endereço ou troca `https` por `http` (ex.: `https://api.exemplo.org/mcp`) |
+| `Mcp:FrontendUrl` | (vazio = a primeira de `Cors:AllowedOrigins`; sem ela, o endereço da API) | endereço do site, onde fica a tela `/autorizar` do login OAuth |
+| `Mcp:OAuthRedirectPrefixes` | claude.ai, claude.com, chatgpt.com, vscode.dev, Cursor | começos de endereço para onde um aplicativo de IA pode voltar depois do Autorizar (inclua o caminho, como `https://exemplo.com/callback`); endereços locais valem sempre |
+| `Mcp:AccessTokenMinutes` | `60` | validade do token de acesso de uma conexão pelo login (o aplicativo renova sozinho) |
 | `ForwardedHeaders:ForwardLimit` | `1` | quantos proxies nossos ficam na frente da API (nginx do Docker = 1). O endereço de quem acessa sai do fim do `X-Forwarded-For`, que é o que o nosso proxy acrescentou; o que o navegador mandou antes não vale |
 | `ForwardedHeaders:ClientIpHeader` | (vazio = `X-Forwarded-For`) | cabeçalho com o endereço real, quando a hospedagem preenche um. No Render (Cloudflare na frente, e o `X-Forwarded-For` só acrescenta), use `True-Client-IP` e confira |
 
@@ -1404,7 +1453,8 @@ No frontend, `VITE_API_URL` só é necessário se a API não estiver atrás do p
 - **API:** `Jwt__Key` com um texto aleatório próprio (64 caracteres ou mais; sem ela a API não sobe),
   `ForwardedHeaders__ClientIpHeader=True-Client-IP` (ver a tabela acima) e `Seed__Enabled=false` num banco de
   produção. O servidor MCP fica no endereço da própria API (`https://<api>/mcp`); como o Render entrega o pedido em
-  `http` por dentro, defina `Mcp__PublicUrl` com o endereço `https` para a tela mostrar o certo.
+  `http` por dentro, defina `Mcp__PublicUrl` com o endereço `https` (sem ele, a tela mostra o endereço errado e o login
+  OAuth das IAs não funciona) e `Mcp__FrontendUrl` com o endereço do site, se não for o primeiro de `Cors__AllowedOrigins`.
 
 ### Google Drive: configurar a conta da plataforma
 

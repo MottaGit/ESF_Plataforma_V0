@@ -65,7 +65,8 @@ produção vazio, desligue antes de subir. Os acessos de demonstração também 
   `AllOrganizations = true` só para rotinas internas (seed, a fila ao pegar a próxima tarefa) e números agregados da
   gestão nacional;
   `IgnoreQueryFilters` só no login, no link de acesso, na chave de IA (`AiKeyAuthentication`: é ela que diz o núcleo),
-  na checagem de e-mail único (e-mail é único na plataforma) e
+  no token do OAuth (`OAuthService`: o código ou o token de renovação dizem o núcleo, depois fixado em
+  `OrganizationOverride`), na checagem de e-mail único (e-mail é único na plataforma) e
   na página pública do programa (`PublicProgramService`: acha o programa pelo código do link e fixa
   `OrganizationOverride`, para o resto passar pelo filtro).
 - **Perfis:** `Administrador`, `Coordenador`, `Usuario` (por núcleo) + permissão de gestão nacional (claim `nacional`,
@@ -109,6 +110,14 @@ produção vazio, desligue antes de subir. Os acessos de demonstração também 
   (`McpReadToolsTests`/`McpWriteToolsTests`) e na lista do README (API › `/mcp`). O SDK traz `System.Text.Json` e
   `Microsoft.Extensions.*` 10 para a API (.NET 8); `McpHttpTests` sobe o `/mcp` num Kestrel de verdade (o servidor de
   teste em memória não escreve JSON com essa versão).
+- **Login OAuth das IAs (claude.ai, ChatGPT):** a API é o próprio servidor de autorização (`Services/OAuthService.cs`;
+  rotas públicas em `Mcp/OAuthEndpoints.cs`, fora do OpenAPI; a tela é `/autorizar` no site, via `OAuthController`).
+  Registro dinâmico só com endereço de volta local ou em `Mcp:OAuthRedirectPrefixes`, código de 2 min e uso único com
+  PKCE `S256`, `iss` na volta, token de 1 h e renovação que troca os tokens. A conexão é uma `AiAccessKey` com
+  `Kind = OAuth` (o `TokenHash` é o do token de acesso), então o `/mcp` confere chave e token do mesmo jeito.
+  Endereços públicos sempre por `McpUrls` (`Mcp:PublicUrl`, `Mcp:FrontendUrl`); erros do protocolo saem como
+  `{ error, error_description }` (`OAuthException`, texto sem acento, como pede o RFC). `McpHttpTests` faz o fluxo inteiro
+  com o cliente OAuth do SDK: mexeu no login, rode-o.
 - **Endereço de quem acessa:** a API fica atrás de proxy; `app.UseForwardedHeaders()` (configurado em
   `Common/ClientAddress.cs`, chaves `ForwardedHeaders:*`) põe o endereço real em `Connection.RemoteIpAddress`. Use
   esse, nunca o `X-Forwarded-For` cru (o navegador pode inventar).

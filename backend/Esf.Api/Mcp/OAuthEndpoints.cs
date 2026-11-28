@@ -59,14 +59,17 @@ public static class OAuthEndpoints
 
         app.MapPost("/oauth/register", async (HttpRequest request, OAuthService oauth) =>
             {
-                OAuthRegistrationRequest? body;
-                try
+                OAuthRegistrationRequest? body = null;
+                if (request.HasJsonContentType())
                 {
-                    body = await request.ReadFromJsonAsync<OAuthRegistrationRequest>();
-                }
-                catch (JsonException)
-                {
-                    body = null;
+                    try
+                    {
+                        body = await request.ReadFromJsonAsync<OAuthRegistrationRequest>();
+                    }
+                    catch (JsonException)
+                    {
+                        body = null;
+                    }
                 }
                 if (body is null) return Error(new OAuthException("invalid_client_metadata", "Corpo JSON invalido."));
 
