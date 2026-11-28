@@ -270,7 +270,7 @@ call "$user" GET /api/ai-keys
 expect "(.mcpUrl | endswith(\"/mcp\")) and (.keys | map(.id) | index(\"$ai_key_id\"))" 'A chave criada não aparece em Conectar uma IA.'
 deny "$user" GET /api/ai-keys/nucleo
 call "$admin" GET /api/ai-keys/nucleo
-expect "map(.id) | index(\"$ai_key_id\")" 'O administrador não vê a chave do núcleo.'
+expect ".keys | map(.id) | index(\"$ai_key_id\")" 'O administrador não vê a chave do núcleo.'
 deny "$curitiba" DELETE "/api/ai-keys/$ai_key_id" 404
 
 if [[ -n $ai_key ]]; then
