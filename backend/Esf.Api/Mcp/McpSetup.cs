@@ -53,11 +53,20 @@ public static class McpSetup
         return services;
     }
 
+    /// <summary>
+    /// CORS do /mcp e do login OAuth: qualquer origem (o acesso e por token no cabecalho, nunca por cookie), para
+    /// clientes que rodam no navegador.
+    /// </summary>
+    public static void AddPublicCorsPolicy(Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions options) =>
+        options.AddPolicy(McpOptions.PublicCorsPolicy, policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()
+            .WithExposedHeaders("WWW-Authenticate", "Mcp-Session-Id", "Mcp-Protocol-Version"));
+
     public static void MapEsfMcp(this WebApplication app)
     {
         app.MapMcp(Path)
             .RequireAuthorization(Policies.Mcp)
             .RequireRateLimiting(McpOptions.RateLimitPolicy)
+            .RequireCors(McpOptions.PublicCorsPolicy)
             .ExcludeFromDescription();
     }
 }

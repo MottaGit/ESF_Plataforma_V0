@@ -43,8 +43,6 @@ public class AiKeysController : ControllerBase
         return NoContent();
     }
 
-    // Atras do proxy, o endereco do pedido pode nao ser o publico: Mcp__PublicUrl manda.
-    private string McpUrl() => string.IsNullOrWhiteSpace(_options.PublicUrl)
-        ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}/mcp"
-        : _options.PublicUrl.TrimEnd('/');
+    // Atras do proxy, o endereco do pedido pode nao ser o publico: Mcp__PublicUrl manda (ver McpUrls).
+    private string McpUrl() => Mcp.McpUrls.From(_options, Request).Mcp;
 }

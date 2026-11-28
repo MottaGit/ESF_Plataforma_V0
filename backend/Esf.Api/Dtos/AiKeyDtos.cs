@@ -10,6 +10,8 @@ public record AiKeyDto(
     // Comeco do codigo, para reconhecer a chave.
     string Prefix,
     AiKeyScope Scope,
+    // Chave colada na IA ou conexao pelo login (OAuth: o nome e o do aplicativo).
+    AiKeyKind Kind,
     DateTime CreatedAt,
     DateTime ExpiresAt,
     DateTime? LastUsedAt,

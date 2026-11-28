@@ -63,6 +63,8 @@ public class EsfDbContext : DbContext
     public DbSet<DriveItem> DriveItems => Set<DriveItem>();
     public DbSet<DriveSyncRequest> DriveSyncRequests => Set<DriveSyncRequest>();
     public DbSet<AiAccessKey> AiAccessKeys => Set<AiAccessKey>();
+    public DbSet<OAuthClient> OAuthClients => Set<OAuthClient>();
+    public DbSet<OAuthAuthorizationCode> OAuthAuthorizationCodes => Set<OAuthAuthorizationCode>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -238,6 +240,31 @@ public class EsfDbContext : DbContext
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => new { x.UserId, x.CreatedAt });
             e.HasIndex(x => x.OrganizationId);
+            e.Property(x => x.ClientId).HasMaxLength(100);
+            e.Property(x => x.RefreshTokenHash).HasMaxLength(64);
+            e.HasIndex(x => x.RefreshTokenHash).IsUnique().HasFilter("\"RefreshTokenHash\" IS NOT NULL");
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Aplicativo de IA registrado sozinho (OAuth): sem nucleo, como os indicadores nacionais.
+        b.Entity<OAuthClient>(e =>
+        {
+            e.Property(x => x.ClientId).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.ClientId).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.Property(x => x.RedirectUris).HasMaxLength(4000).IsRequired();
+        });
+
+        b.Entity<OAuthAuthorizationCode>(e =>
+        {
+            e.Property(x => x.CodeHash).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => x.CodeHash).IsUnique();
+            e.Property(x => x.ClientId).HasMaxLength(100).IsRequired();
+            e.Property(x => x.RedirectUri).HasMaxLength(1000).IsRequired();
+            e.Property(x => x.CodeChallenge).HasMaxLength(128).IsRequired();
+            e.Property(x => x.Resource).HasMaxLength(500).IsRequired();
+            e.HasIndex(x => x.ExpiresAt);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -636,5 +663,7 @@ public class EsfDbContext : DbContext
         b.Entity<DriveItem>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
         b.Entity<DriveSyncRequest>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
         b.Entity<AiAccessKey>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
+        b.Entity<OAuthAuthorizationCode>().HasQueryFilter(x => AllOrganizations || x.OrganizationId == CurrentOrganizationId);
+        // OAuthClient fica sem filtro: o registro e anonimo e nao guarda dado de nucleo.
     }
 }

@@ -3117,6 +3117,126 @@
         }
       }
     },
+    "/api/oauth/authorization/check": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OAuthAuthorizationRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OAuthAuthorizationRequest"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OAuthAuthorizationRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthAuthorizationInfoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthAuthorizationInfoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthAuthorizationInfoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/oauth/authorization": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OAuthDecisionRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OAuthDecisionRequest"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OAuthDecisionRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthRedirectDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthRedirectDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthRedirectDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/organization": {
       "get": {
         "tags": [
@@ -6950,6 +7070,13 @@
               }
             ]
           },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiKeyKind"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -6980,6 +7107,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "AiKeyKind": {
+        "enum": [
+          "Chave",
+          "OAuth"
+        ],
+        "type": "string"
       },
       "AiKeyScope": {
         "enum": [
@@ -8277,6 +8411,125 @@
             "items": {
               "$ref": "#/components/schemas/NucleoAdminDto"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OAuthAuthorizationInfoDto": {
+        "type": "object",
+        "properties": {
+          "clientName": {
+            "type": "string"
+          },
+          "redirectHost": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "nucleoName": {
+            "type": "string"
+          },
+          "requestsWrite": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OAuthAuthorizationRequest": {
+        "type": "object",
+        "properties": {
+          "responseType": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientId": {
+            "type": "string",
+            "nullable": true
+          },
+          "redirectUri": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "nullable": true
+          },
+          "codeChallenge": {
+            "type": "string",
+            "nullable": true
+          },
+          "codeChallengeMethod": {
+            "type": "string",
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true
+          },
+          "resource": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OAuthDecisionRequest": {
+        "required": [
+          "grantedScope"
+        ],
+        "type": "object",
+        "properties": {
+          "responseType": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientId": {
+            "type": "string",
+            "nullable": true
+          },
+          "redirectUri": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "nullable": true
+          },
+          "codeChallenge": {
+            "type": "string",
+            "nullable": true
+          },
+          "codeChallengeMethod": {
+            "type": "string",
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true
+          },
+          "resource": {
+            "type": "string",
+            "nullable": true
+          },
+          "approve": {
+            "type": "boolean"
+          },
+          "grantedScope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiKeyScope"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "OAuthRedirectDto": {
+        "type": "object",
+        "properties": {
+          "redirectTo": {
+            "type": "string"
           }
         },
         "additionalProperties": false

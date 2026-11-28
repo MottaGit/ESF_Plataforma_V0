@@ -68,6 +68,7 @@ export interface AiKeyDto {
   name: string;
   prefix: string;
   scope: AiKeyScope;
+  kind: AiKeyKind;
   createdAt: string;
   expiresAt: string;
   lastUsedAt: string | null;
@@ -76,6 +77,8 @@ export interface AiKeyDto {
   userId: string;
   userName: string;
 }
+
+export type AiKeyKind = 'Chave' | 'OAuth';
 
 export type AiKeyScope = 'Leitura' | 'LeituraEscrita';
 
@@ -434,6 +437,42 @@ export interface NucleoDto {
   activeVolunteers: number;
   activeProjects: number;
   admins: NucleoAdminDto[];
+}
+
+export interface OAuthAuthorizationInfoDto {
+  clientName: string;
+  redirectHost: string;
+  userName: string;
+  nucleoName: string;
+  requestsWrite: boolean;
+}
+
+export interface OAuthAuthorizationRequest {
+  responseType: string | null;
+  clientId: string | null;
+  redirectUri: string | null;
+  state: string | null;
+  codeChallenge: string | null;
+  codeChallengeMethod: string | null;
+  scope: string | null;
+  resource: string | null;
+}
+
+export interface OAuthDecisionRequest {
+  responseType: string | null;
+  clientId: string | null;
+  redirectUri: string | null;
+  state: string | null;
+  codeChallenge: string | null;
+  codeChallengeMethod: string | null;
+  scope: string | null;
+  resource: string | null;
+  approve: boolean;
+  grantedScope: AiKeyScope;
+}
+
+export interface OAuthRedirectDto {
+  redirectTo: string;
 }
 
 export interface OrgSummaryDto {

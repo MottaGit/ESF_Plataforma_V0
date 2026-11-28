@@ -223,6 +223,15 @@ public enum AiKeyScope
     LeituraEscrita = 1
 }
 
+/// <summary>Como a IA foi conectada.</summary>
+public enum AiKeyKind
+{
+    /// <summary>Chave criada na tela e colada na IA (Claude Code, VS Code, Cursor).</summary>
+    Chave = 0,
+    /// <summary>Conector com login da plataforma (OAuth: claude.ai, app do Claude, ChatGPT).</summary>
+    OAuth = 1
+}
+
 /// <summary>O que aconteceu com o registro, no historico de alteracoes.</summary>
 public enum AuditAction
 {

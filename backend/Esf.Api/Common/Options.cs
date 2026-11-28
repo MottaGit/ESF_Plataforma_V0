@@ -41,11 +41,42 @@ public class McpOptions
     /// <summary>Validade de uma chave nova, em dias.</summary>
     public int KeyLifetimeDays { get; set; } = 90;
 
-    /// <summary>Endereco publico do /mcp mostrado na tela (vazio: o da propria API, pelo pedido).</summary>
+    /// <summary>
+    /// Endereco publico do /mcp (vazio: o da propria API, pelo pedido). Tambem e a base do login OAuth (emissor e
+    /// rotas /oauth): atras de um proxy que troca https por http, defina sempre.
+    /// </summary>
     public string? PublicUrl { get; set; }
+
+    /// <summary>
+    /// Endereco do site (onde fica a tela /autorizar do OAuth). Vazio: a primeira origem de Cors:AllowedOrigins ou,
+    /// sem ela, o mesmo da API (site e API no mesmo endereco, como no Docker).
+    /// </summary>
+    public string? FrontendUrl { get; set; }
+
+    /// <summary>
+    /// Para onde os aplicativos de IA podem pedir para voltar depois do Autorizar (comeco do endereco). Enderecos
+    /// locais (http://localhost, 127.0.0.1), usados por aplicativos instalados como o Claude Code, valem sempre.
+    /// </summary>
+    public string[] OAuthRedirectPrefixes { get; set; } =
+    {
+        "https://claude.ai/api/mcp/auth_callback",
+        "https://claude.com/api/mcp/auth_callback",
+        "https://chatgpt.com/connector",
+        "https://vscode.dev/redirect",
+        "cursor://anysphere.cursor-mcp/"
+    };
+
+    /// <summary>Validade do token de acesso de uma conexao OAuth, em minutos (o aplicativo renova sozinho).</summary>
+    public int AccessTokenMinutes { get; set; } = 60;
 
     /// <summary>Limite de pedidos por chave (Program.cs).</summary>
     public const string RateLimitPolicy = "mcp";
+
+    /// <summary>Limite de pedidos por endereco nas rotas publicas do OAuth (registro e token).</summary>
+    public const string OAuthRateLimitPolicy = "oauth";
+
+    /// <summary>CORS das rotas publicas do MCP e do OAuth (qualquer origem: o acesso e por token, nunca por cookie).</summary>
+    public const string PublicCorsPolicy = "mcp-publico";
 
     /// <summary>Chaves que ainda valem, por pessoa.</summary>
     public const int MaxActiveKeysPerUser = 10;

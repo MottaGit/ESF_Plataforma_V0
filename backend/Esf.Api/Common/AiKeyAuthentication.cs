@@ -61,6 +61,8 @@ public static class AiKeyAuthentication
         var user = key?.User;
         if (key is null || user is null) return null;
         if (key.RevokedAt is not null || key.ExpiresAt <= now) return null;
+        // Conexao OAuth: o token de acesso vence antes (o aplicativo renova com o de renovacao).
+        if (key.AccessTokenExpiresAt is { } accessExpires && accessExpires <= now) return null;
         if (!user.IsActive || user.OrganizationId != key.OrganizationId) return null;
 
         if (key.LastUsedAt is null || key.LastUsedAt < now.AddMinutes(-1))
@@ -115,11 +117,14 @@ public class AiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationSc
             : AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
     }
 
-    // Clientes MCP esperam o desafio "Bearer"; a mensagem segue o formato { message } da API.
+    // Clientes MCP esperam o desafio "Bearer" com o endereco dos metadados do recurso (RFC 9728): e por ele que o
+    // aplicativo de IA descobre o login OAuth. A mensagem segue o formato { message } da API.
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        var urls = Mcp.McpUrls.From(Context.RequestServices.GetRequiredService<IOptions<McpOptions>>().Value, Request,
+            Context.RequestServices.GetRequiredService<IConfiguration>());
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer realm=\"esf\"";
+        Response.Headers.WWWAuthenticate = $"Bearer realm=\"esf\", resource_metadata=\"{urls.ResourceMetadata}\"";
         await Response.WriteAsJsonAsync(new
         {
             message = "Chave de acesso inválida, revogada ou vencida. Crie outra em Configurações › Conectar uma IA."

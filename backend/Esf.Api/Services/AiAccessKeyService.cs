@@ -1,5 +1,6 @@
 using Esf.Api.Common;
 using Esf.Api.Data;
+using Esf.Api.Domain;
 using Esf.Api.Domain.Entities;
 using Esf.Api.Dtos;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +45,8 @@ public class AiAccessKeyService
             throw new AppException("Conectar uma IA vale só para quem é de um núcleo.");
 
         var now = DateTime.UtcNow;
-        var active = await _db.AiAccessKeys.CountAsync(k => k.UserId == me && k.RevokedAt == null && k.ExpiresAt > now);
+        var active = await _db.AiAccessKeys.CountAsync(k =>
+            k.UserId == me && k.Kind == AiKeyKind.Chave && k.RevokedAt == null && k.ExpiresAt > now);
         if (active >= McpOptions.MaxActiveKeysPerUser)
             throw new AppException($"Você já tem {McpOptions.MaxActiveKeysPerUser} chaves valendo. Revogue alguma antes de criar outra.");
 
@@ -103,7 +105,7 @@ public class AiAccessKeyService
         var now = DateTime.UtcNow;
         return await query
             .OrderByDescending(k => k.CreatedAt)
-            .Select(k => new AiKeyDto(k.Id, k.Name, k.Prefix, k.Scope, k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.RevokedAt,
+            .Select(k => new AiKeyDto(k.Id, k.Name, k.Prefix, k.Scope, k.Kind, k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.RevokedAt,
                 k.RevokedAt == null && k.ExpiresAt > now, k.UserId,
                 k.User!.Volunteer != null ? k.User.Volunteer.Name : k.User.Name))
             .ToListAsync();

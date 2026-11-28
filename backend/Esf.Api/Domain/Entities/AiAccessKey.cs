@@ -25,6 +25,17 @@ public class AiAccessKey : IOrganizationOwned
 
     public AiKeyScope Scope { get; set; } = AiKeyScope.Leitura;
 
+    /// <summary>Chave colada na IA ou conexao por login (OAuth).</summary>
+    public AiKeyKind Kind { get; set; } = AiKeyKind.Chave;
+
+    /// <summary>
+    /// Conexao OAuth: o cliente registrado (OAuthClient.ClientId). TokenHash e o do token de acesso, que vence em
+    /// AccessTokenExpiresAt e e trocado junto com o de renovacao (RefreshTokenHash); ExpiresAt anda a cada renovacao.
+    /// </summary>
+    public string? ClientId { get; set; }
+    public DateTime? AccessTokenExpiresAt { get; set; }
+    public string? RefreshTokenHash { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime ExpiresAt { get; set; }
 

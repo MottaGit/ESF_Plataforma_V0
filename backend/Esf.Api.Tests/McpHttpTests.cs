@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Esf.Api.Common;
@@ -16,6 +18,8 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.WebUtilities;
+using ModelContextProtocol.Authentication;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -28,13 +32,25 @@ namespace Esf.Api.Tests;
 /// </summary>
 public class McpHttpTests
 {
-    /// <summary>A parte da API que o /mcp usa, montada como no Program.cs, sobre o banco do teste.</summary>
+    /// <summary>Porta livre agora (o endereco publico do OAuth precisa ser conhecido antes de subir).</summary>
+    private static int FreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    /// <summary>A parte da API que o /mcp e o login OAuth usam, montada como no Program.cs, sobre o banco do teste.</summary>
     private static async Task<WebApplication> StartAsync(TwoNucleos f)
     {
         var builder = WebApplication.CreateBuilder();
         // Kestrel de verdade, numa porta livre: o mesmo servidor da API (o de teste em memoria escreve JSON de outro jeito).
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        var address = $"http://127.0.0.1:{FreePort()}";
+        builder.WebHost.UseUrls(address);
         var services = builder.Services;
+        services.Configure<McpOptions>(options => options.PublicUrl = address + McpSetup.Path);
 
         services.AddHttpContextAccessor();
         services.AddScoped<CurrentUserOverride>();
@@ -54,19 +70,26 @@ public class McpHttpTests
         services.AddScoped<ProjectHoursService>();
         services.AddScoped<DashboardService>();
         services.AddScoped<SearchService>();
+        services.AddScoped<OAuthService>();
 
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, AiKeyAuthenticationHandler>(AiKeyAuthentication.Scheme, null);
         services.AddAuthorization(AiKeyAuthentication.AddMcpPolicy);
-        services.AddRateLimiter(options => options.AddPolicy(McpOptions.RateLimitPolicy,
-            _ => RateLimitPartition.GetNoLimiter("teste")));
+        services.AddRateLimiter(options =>
+        {
+            options.AddPolicy(McpOptions.RateLimitPolicy, _ => RateLimitPartition.GetNoLimiter("teste"));
+            options.AddPolicy(McpOptions.OAuthRateLimitPolicy, _ => RateLimitPartition.GetNoLimiter("teste"));
+        });
+        services.AddCors(McpSetup.AddPublicCorsPolicy);
         services.AddEsfMcp();
 
         var app = builder.Build();
+        app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
         app.MapEsfMcp();
+        app.MapEsfOAuth();
         await app.StartAsync();
         return app;
     }
@@ -97,6 +120,122 @@ public class McpHttpTests
 
     private static string Text(CallToolResult result) =>
         string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+
+    /// <summary>
+    /// O caminho de um aplicativo como o claude.ai, com o cliente MCP oficial: o 401 aponta os metadados, o cliente
+    /// se registra sozinho, abre a tela Autorizar (aqui, a decisao da pessoa vai direto ao servico), troca o codigo
+    /// pelo token com PKCE e chama as ferramentas. O que a IA gravar fica no historico com o nome do aplicativo.
+    /// </summary>
+    [Fact]
+    public async Task AppConnectsThroughOAuthLikeClaudeAi()
+    {
+        var f = await TwoNucleos.CreateAsync();
+        await using var app = await StartAsync(f);
+        var options = app.Services.GetRequiredService<IOptions<McpOptions>>();
+        var urls = McpUrls.From(options.Value, null, app.Configuration);
+        var authorizations = 0;
+
+        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(urls.Mcp),
+            TransportMode = HttpTransportMode.StreamableHttp,
+            OAuth = new ClientOAuthOptions
+            {
+                RedirectUri = new Uri("http://localhost:7777/callback"),
+                DynamicClientRegistration = new DynamicClientRegistrationOptions { ClientName = "Cliente de teste" },
+                AuthorizationCallbackHandler = async (context, _) =>
+                {
+                    authorizations++;
+                    // A pessoa iria para a tela /autorizar do site.
+                    Assert.Equal(urls.AuthorizationEndpoint, context.AuthorizationUri.GetLeftPart(UriPartial.Path));
+                    var query = QueryHelpers.ParseQuery(context.AuthorizationUri.Query);
+                    await using var db = f.Context(f.A.Admin);
+                    var decision = await new OAuthService(db, f.A.Admin, options).DecideAsync(new OAuthDecisionRequest
+                    {
+                        ResponseType = query["response_type"],
+                        ClientId = query["client_id"],
+                        RedirectUri = query["redirect_uri"],
+                        State = query["state"],
+                        CodeChallenge = query["code_challenge"],
+                        CodeChallengeMethod = query["code_challenge_method"],
+                        Scope = query["scope"],
+                        Resource = query["resource"],
+                        Approve = true,
+                        GrantedScope = AiKeyScope.LeituraEscrita
+                    }, urls);
+                    var back = QueryHelpers.ParseQuery(new Uri(decision.RedirectTo).Query);
+                    return new AuthorizationResult { Code = back["code"], State = back["state"], Iss = back["iss"] };
+                }
+            }
+        }, Http(app), ownsHttpClient: true);
+
+        await using var client = await McpClient.CreateAsync(transport);
+        Assert.Equal(1, authorizations);
+
+        var me = JsonDocument.Parse(Text(await client.CallToolAsync("quem_sou_eu"))).RootElement;
+        Assert.Equal("Nucleo A", me.GetProperty("nucleo").GetString());
+        Assert.True(me.GetProperty("podeGravar").GetBoolean());
+        Assert.Equal("Cliente de teste", me.GetProperty("chave").GetString());
+
+        var created = await client.CallToolAsync("criar_tarefa", new Dictionary<string, object?>
+        {
+            ["projetoId"] = f.A.ProjectId,
+            ["titulo"] = "Tarefa pelo conector"
+        });
+        Assert.NotEqual(true, created.IsError);
+        var taskId = Guid.Parse(JsonDocument.Parse(Text(created)).RootElement.GetProperty("id").GetString()!);
+
+        await using var system = f.SystemContext();
+        Assert.Equal("Cliente de teste", (await system.AuditEntries.FirstAsync(e => e.EntityId == taskId)).Via);
+        var connection = await system.AiAccessKeys.SingleAsync(k => k.Kind == AiKeyKind.OAuth);
+        Assert.Equal(f.A.AdminUserId, connection.UserId);
+        Assert.NotNull(connection.LastUsedAt);
+    }
+
+    [Fact]
+    public async Task DiscoveryDocumentsPointToTheLogin()
+    {
+        var f = await TwoNucleos.CreateAsync();
+        await using var app = await StartAsync(f);
+        using var http = Http(app);
+        var urls = McpUrls.From(app.Services.GetRequiredService<IOptions<McpOptions>>().Value, null, app.Configuration);
+
+        // Sem token, o /mcp diz onde estao os metadados.
+        using (var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+               { Content = new StringContent("{}", MediaTypeHeaderValue.Parse("application/json")) })
+        {
+            var response = await http.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.Contains($"resource_metadata=\"{urls.ResourceMetadata}\"", response.Headers.WwwAuthenticate.ToString());
+        }
+
+        var resource = JsonDocument.Parse(await http.GetStringAsync("/.well-known/oauth-protected-resource/mcp")).RootElement;
+        Assert.Equal(urls.Mcp, resource.GetProperty("resource").GetString());
+        Assert.Equal(urls.Issuer, resource.GetProperty("authorization_servers")[0].GetString());
+
+        var server = JsonDocument.Parse(await http.GetStringAsync("/.well-known/oauth-authorization-server")).RootElement;
+        Assert.Equal(urls.Issuer, server.GetProperty("issuer").GetString());
+        Assert.Equal(urls.AuthorizationEndpoint, server.GetProperty("authorization_endpoint").GetString());
+        Assert.Equal("S256", server.GetProperty("code_challenge_methods_supported")[0].GetString());
+        Assert.True(server.GetProperty("authorization_response_iss_parameter_supported").GetBoolean());
+
+        // Registro com endereco de volta desconhecido: recusado no formato do RFC 7591.
+        var refused = await http.PostAsJsonAsync("/oauth/register",
+            new { redirect_uris = new[] { "https://golpe.com/callback" }, client_name = "Golpe" });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("invalid_redirect_uri",
+            JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("error").GetString());
+
+        // Token com codigo inventado: erro do OAuth, sem cache.
+        var token = await http.PostAsync("/oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code", ["code"] = "inventado", ["client_id"] = "x", ["code_verifier"] = new string('a', 43)
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, token.StatusCode);
+        Assert.Equal("no-store", token.Headers.CacheControl?.ToString());
+        Assert.Equal("invalid_grant",
+            JsonDocument.Parse(await token.Content.ReadAsStringAsync()).RootElement.GetProperty("error").GetString());
+    }
 
     [Fact]
     public async Task AiKeyListsAndCallsToolsAsItsOwner()

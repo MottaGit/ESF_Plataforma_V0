@@ -121,6 +121,12 @@ public sealed class TwoNucleos
             {
                 OrganizationId = org.Id, UserId = admin.Id, Name = $"Claude {slug}", Prefix = $"esf_{slug}",
                 TokenHash = $"hash-ia-{slug}", ExpiresAt = DateTime.UtcNow.AddDays(30)
+            },
+            new OAuthAuthorizationCode
+            {
+                OrganizationId = org.Id, UserId = admin.Id, CodeHash = $"hash-codigo-{slug}", ClientId = "esfc_teste",
+                RedirectUri = "http://localhost/callback", CodeChallenge = new string('a', 43),
+                Resource = "http://localhost/mcp", ExpiresAt = DateTime.UtcNow.AddMinutes(2)
             });
         // (O programa e o projeto novos tambem deixam avisos para a rotina do Drive: DriveSyncRequests.)
         await db.SaveChangesAsync();

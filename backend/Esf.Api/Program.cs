@@ -79,6 +79,7 @@ builder.Services.AddScoped<SpreadsheetService>();
 builder.Services.AddScoped<SpreadsheetImportService>();
 builder.Services.AddScoped<PublicProgramService>();
 builder.Services.AddScoped<AiAccessKeyService>();
+builder.Services.AddScoped<OAuthService>();
 
 // Servidor MCP (/mcp): IAs conectadas por chave de acesso consultam e gravam como a dona da chave (Mcp/).
 var mcpEnabled = builder.Configuration.GetValue("Mcp:Enabled", true);
@@ -169,6 +170,11 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(McpOptions.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.FindFirst(AiKeyAuthentication.KeyIdClaim)?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "anonimo",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    // Login OAuth das IAs (registro e token): por endereco. Folgado, porque os servidores do claude.ai e do ChatGPT
+    // renovam os tokens de muita gente a partir dos mesmos enderecos.
+    options.AddPolicy(McpOptions.OAuthRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "anonimo",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // ---------- API ----------
@@ -211,6 +217,8 @@ builder.Services.AddCors(options =>
         else
             policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Content-Disposition");
     });
+    // Servidor MCP e login OAuth: qualquer origem (o acesso e por token, nunca por cookie).
+    McpSetup.AddPublicCorsPolicy(options);
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -243,7 +251,12 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
-if (mcpEnabled) app.MapEsfMcp();
+if (mcpEnabled)
+{
+    app.MapEsfMcp();
+    // Login OAuth das IAs (claude.ai, ChatGPT...): metadados, registro e token.
+    app.MapEsfOAuth();
+}
 
 // Arquivos enviados (fotos e documentos), guardados no banco. Publicos como antes (as tags <img> nao mandam
 // token) e com nome unico e imutavel, entao o navegador pode guardar em cache por muito tempo.
