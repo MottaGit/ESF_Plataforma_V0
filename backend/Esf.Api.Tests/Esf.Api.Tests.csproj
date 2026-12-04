@@ -2,7 +2,7 @@
 
   <!-- Testes da API: banco em memoria por padrao; no CI, tambem em PostgreSQL (ver TestDatabase.cs). -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
@@ -14,8 +14,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.34" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.34" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
     <!-- No CI: falha de teste vira anotacao no commit (logger GitHubActions do dotnet test). -->
     <PackageReference Include="GitHubActionsTestLogger" Version="2.4.1" />
   </ItemGroup>

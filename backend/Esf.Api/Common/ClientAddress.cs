@@ -24,7 +24,7 @@ public static class ClientAddress
         var section = configuration.GetSection(SectionName);
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
         // Os enderecos dos proxies da hospedagem mudam; o que limita a confianca e o ForwardLimit.
-        options.KnownNetworks.Clear();
+        options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
         options.ForwardLimit = Math.Max(1, section.GetValue("ForwardLimit", 1));
         var header = section.GetValue<string>("ClientIpHeader");

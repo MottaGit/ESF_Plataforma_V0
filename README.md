@@ -48,7 +48,7 @@ Para parar: `docker compose down`. Para apagar também o banco e os arquivos env
 
 ### Opção 2 — Execução local (sem Docker para a aplicação)
 
-Requisitos: **.NET SDK 8**, **Node.js 20+** e um **PostgreSQL 14+** acessível.
+Requisitos: **.NET SDK 10**, **Node.js 24+** e um **PostgreSQL 14+** acessível.
 
 1. Suba apenas o banco (se não tiver um local):
 
@@ -83,7 +83,7 @@ As migrations do EF Core já estão versionadas em `backend/Esf.Api/Data/Migrati
 (`Database.Migrate()`), com espera automática pelo banco. Para trabalhar com elas manualmente:
 
 ```bash
-dotnet tool install --global dotnet-ef        # uma vez
+dotnet tool install --global dotnet-ef --version "10.*"   # uma vez (mesma versão do EF Core)
 cd backend/Esf.Api
 dotnet ef database update                     # aplicar
 dotnet ef migrations add NomeDaMigration      # criar a próxima
@@ -146,13 +146,14 @@ A cada push, em qualquer branch (commits que mexem só em `.md` não disparam), 
 falha vira anotação no commit. Para rodar à mão: **Actions › CI › Run workflow**.
 
 - **Backend:** compila; roda os testes no banco em memória; roda de novo num PostgreSQL 16 de verdade (serviço do
-  próprio GitHub, descartado no fim); sobe a API como no deploy (`Production`, banco vazio: migrações e demonstração
-  aplicadas ao iniciar) e roda `.github/scripts/smoke-api.sh`. O script entra com as contas de demonstração
+  próprio GitHub, descartado no fim); constrói a imagem Docker da API (`backend/Dockerfile`, a mesma do deploy) e a
+  sobe como no deploy (`Production`, banco vazio: migrações e demonstração aplicadas ao iniciar) e roda
+  `.github/scripts/smoke-api.sh`. O script entra com as contas de demonstração
   (administrador, perfil Usuário, gestão nacional, outro núcleo) e chama as rotas principais de cada tela. Faz também
   algumas gravações (tarefa, horas, registro, página pública), gera os PDFs e a planilha e confere as recusas por perfil
   e por núcleo. Se algo falha, o log da API aparece no fim.
 - **Frontend:** `npm ci`, tipos gerados do contrato em dia (`npm run types` não pode mudar `src/types/openapi.ts`),
-  typecheck e build.
+  typecheck, build e a imagem Docker do site (`frontend/Dockerfile`).
 
 Tudo roda nos servidores do GitHub (sem custo, o repositório é público), sem segredo e sem tocar no Render. As
 migrações são testadas a partir de um banco vazio. Conversão de dados antigos de produção (migração que preenche ou
@@ -1067,9 +1068,9 @@ navegador. Sem voluntário vinculado, o painel explica como pedir o vínculo. N�
 ```
 React + TypeScript (Vite)
           ↓  REST/JSON + JWT
-ASP.NET Core 8 Web API  (Controllers → Services → DTOs)
+ASP.NET Core 10 Web API  (Controllers → Services → DTOs)
           ↓
-Entity Framework Core 8
+Entity Framework Core 10
           ↓
 PostgreSQL 16
 ```

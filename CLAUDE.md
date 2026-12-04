@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Plataforma de gestão de projetos sociais do Engenheiros Sem Fronteiras (ESF): projetos, tarefas, voluntários,
 indicadores, arquivos, relatórios em PDF e planilhas, com vários núcleos (Porto Alegre, Curitiba…) numa instalação só
-e uma área de gestão nacional. Monólito: React + TypeScript (Vite) → ASP.NET Core 8 Web API → EF Core 8 → PostgreSQL 16.
+e uma área de gestão nacional. Monólito: React + TypeScript (Vite) → ASP.NET Core 10 Web API → EF Core 10 → PostgreSQL 16.
 
 O [README.md](README.md) é a especificação funcional, detalhada tela a tela (regras, rotas da API, perfis,
 configuração). Consulte-o antes de mexer numa funcionalidade e atualize-o na mesma mudança.
@@ -15,7 +15,7 @@ Tudo é em português do Brasil: domínio, rotas da interface, mensagens, commit
 
 ## Comandos
 
-Backend (.NET 8):
+Backend (.NET 10):
 
 ```bash
 cd backend && dotnet build
@@ -25,7 +25,7 @@ cd backend && dotnet test --filter "FullyQualifiedName~ProjectHoursTests.MemberL
 cd backend && ESF_TEST_POSTGRES="Host=...;Username=...;Password=..." dotnet test   # os mesmos testes num Postgres (o CI faz)
 cd backend && ESF_UPDATE_OPENAPI=1 dotnet test --filter OpenApiContractTests  # atualiza frontend/openapi.json (DTO mudou)
 cd backend/Esf.Api && dotnet run                                       # API em :5080 (precisa de PostgreSQL)
-cd backend/Esf.Api && dotnet ef migrations add NomeDaMigration         # nova migração (dotnet-ef global)
+cd backend/Esf.Api && dotnet ef migrations add NomeDaMigration         # nova migração (dotnet-ef 10 global)
 ```
 
 Frontend (não há ESLint, Prettier nem testes de frontend; a validação é typecheck + build + navegador):
@@ -107,9 +107,8 @@ produção vazio, desligue antes de subir. Os acessos de demonstração também 
   `McpAccess.RequireWrite()` e `McpRun.Valid(...)` (os atributos que o controller conferiria). Nenhuma exclui. Como a
   regra de perfil fica no controller, ferramenta que grava espelha uma rota sem política; se a rota passar a exigir
   perfil, `McpWriteToolsTests` falha e a ferramenta precisa conferir também. Ferramenta nova: caso nos testes
-  (`McpReadToolsTests`/`McpWriteToolsTests`) e na lista do README (API › `/mcp`). O SDK traz `System.Text.Json` e
-  `Microsoft.Extensions.*` 10 para a API (.NET 8); `McpHttpTests` sobe o `/mcp` num Kestrel de verdade (o servidor de
-  teste em memória não escreve JSON com essa versão).
+  (`McpReadToolsTests`/`McpWriteToolsTests`) e na lista do README (API › `/mcp`). `McpHttpTests` sobe o `/mcp` num
+  Kestrel de verdade, o mesmo servidor da API.
 - **Login OAuth das IAs (claude.ai, ChatGPT):** a API é o próprio servidor de autorização (`Services/OAuthService.cs`;
   rotas públicas em `Mcp/OAuthEndpoints.cs`, fora do OpenAPI; a tela é `/autorizar` no site, via `OAuthController`).
   Registro dinâmico só com endereço de volta local ou em `Mcp:OAuthRedirectPrefixes`, código de 2 min e uso único com
@@ -203,9 +202,9 @@ produção vazio, desligue antes de subir. Os acessos de demonstração também 
   uma vez e uma cópia por teste. `[PostgresFact]` só roda assim. `LastMigrationMatchesTheModel` roda sempre e pega
   entidade mudada sem migração. No Postgres, consulta com duas coleções ou mais (`Include` ou projeção) sem
   `AsSplitQuery()` reprova o teste (`MultipleCollectionIncludeWarning`): numa só, vira produto cartesiano.
-- CI (`.github/workflows/ci.yml`, a cada push): testes em memória e no Postgres 16, API subida como no deploy (banco
-  vazio, migrações + demonstração) com `.github/scripts/smoke-api.sh` chamando as rotas principais por perfil, e
-  typecheck + build do frontend. Rota ou tela nova importante: acrescente no script. Migração só conta como testada em
+- CI (`.github/workflows/ci.yml`, a cada push): testes em memória e no Postgres 16, a imagem Docker da API subida como
+  no deploy (banco vazio, migrações + demonstração) com `.github/scripts/smoke-api.sh` chamando as rotas principais
+  por perfil, e typecheck + build + imagem Docker do frontend. Rota ou tela nova importante: acrescente no script. Migração só conta como testada em
   Postgres depois do CI verde no commit; antes disso, diga que não foi.
 - Frontend: typecheck, build e conferência no navegador em largura de computador e de celular.
 
